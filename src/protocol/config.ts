@@ -1,5 +1,5 @@
 export const CONFIG_BODY_VERSION = 5;
-export const CONFIG_BODY_SIZE = 31;
+export const CONFIG_BODY_SIZE = 37;
 const MIN_CONFIG_BODY_SIZE = 24;
 export const FEATURE_REPORT_PAYLOAD_SIZE = 63;
 
@@ -33,6 +33,12 @@ export const PICO2_W_STATUS_GPIO_PINS = [
 
 const STATUS_GPIO_PIN_SET = new Set<number>(PICO2_W_STATUS_GPIO_PINS);
 
+export interface LightbarColor {
+  r: number;
+  g: number;
+  b: number;
+}
+
 export interface ConfigBody {
   hapticsGain: number;
   speakerVolume: number;
@@ -61,6 +67,9 @@ export interface ConfigBody {
   touchpadMouseScrollInvert: boolean;
   touchpadMouseTap: boolean;
   touchpadMouseAccel: number;
+  lightbarColor: LightbarColor;
+  resetLightOnExit: boolean;
+  lockLight: boolean;
 }
 
 export interface ConfigValidationIssue {
@@ -95,6 +104,9 @@ export const DEFAULT_CONFIG: ConfigBody = {
   touchpadMouseScrollInvert: false,
   touchpadMouseTap: true,
   touchpadMouseAccel: TOUCHPAD_MOUSE_ACCEL_DEFAULT,
+  lightbarColor: { r: 255, g: 215, b: 0 },
+  resetLightOnExit: false,
+  lockLight: false,
 };
 
 export const POLLING_RATE_OPTIONS: Array<{
@@ -194,6 +206,12 @@ export function encodeConfigBody(config: ConfigBody): Uint8Array<ArrayBuffer> {
   view.setUint8(28, config.touchpadMouseScrollInvert ? 1 : 0);
   view.setUint8(29, config.touchpadMouseTap ? 0 : 1); // firmware stores tap_disable
   view.setUint8(30, config.touchpadMouseAccel);
+  view.setUint8(31, config.lightbarColor.r);
+  view.setUint8(32, config.lightbarColor.g);
+  view.setUint8(33, config.lightbarColor.b);
+  view.setUint8(34, config.resetLightOnExit ? 1 : 0);
+  view.setUint8(35, config.lockLight ? 1 : 0);
+  view.setUint8(36, 1); // Distinguish explicit black from zero-padded legacy reports.
   return bytes;
 }
 
@@ -284,6 +302,11 @@ export function validateConfig(config: ConfigBody): ConfigValidationIssue[] {
     issues.push({ field: "touchpadMouseAccel" });
   }
 
+  const { r, g, b } = config.lightbarColor;
+  if (![r, g, b].every((channel) => Number.isInteger(channel) && channel >= 0 && channel <= 255)) {
+    issues.push({ field: "lightbarColor" });
+  }
+
   return issues;
 }
 
@@ -326,6 +349,13 @@ export function normalizeConfig(config: ConfigBody): ConfigBody {
     touchpadMouseScrollInvert: Boolean(config.touchpadMouseScrollInvert),
     touchpadMouseTap: Boolean(config.touchpadMouseTap),
     touchpadMouseAccel: clampInteger(config.touchpadMouseAccel, 0, TOUCHPAD_MOUSE_ACCEL_MAX),
+    lightbarColor: {
+      r: clampInteger(config.lightbarColor.r, 0, 255),
+      g: clampInteger(config.lightbarColor.g, 0, 255),
+      b: clampInteger(config.lightbarColor.b, 0, 255),
+    },
+    resetLightOnExit: Boolean(config.resetLightOnExit),
+    lockLight: Boolean(config.lockLight),
   };
 }
 
@@ -377,7 +407,12 @@ export function configsEqual(left: ConfigBody | null, right: ConfigBody | null):
     left.touchpadMouseScrollSpeed === right.touchpadMouseScrollSpeed &&
     left.touchpadMouseScrollInvert === right.touchpadMouseScrollInvert &&
     left.touchpadMouseTap === right.touchpadMouseTap &&
-    left.touchpadMouseAccel === right.touchpadMouseAccel
+    left.touchpadMouseAccel === right.touchpadMouseAccel &&
+    left.lightbarColor.r === right.lightbarColor.r &&
+    left.lightbarColor.g === right.lightbarColor.g &&
+    left.lightbarColor.b === right.lightbarColor.b &&
+    left.resetLightOnExit === right.resetLightOnExit &&
+    left.lockLight === right.lockLight
   );
 }
 
@@ -410,6 +445,7 @@ function decodeAt(bytes: Uint8Array, offset: number): DecodedConfigCandidate | n
   }
 
   const view = new DataView(bytes.buffer, bytes.byteOffset + offset, available);
+  const hasLightbar = available >= 37 && view.getUint8(36) === 1;
   return {
     version: view.getUint8(0),
     config: {
@@ -446,6 +482,11 @@ function decodeAt(bytes: Uint8Array, offset: number): DecodedConfigCandidate | n
         available >= 31 && view.getUint8(30) <= TOUCHPAD_MOUSE_ACCEL_MAX
           ? view.getUint8(30)
           : TOUCHPAD_MOUSE_ACCEL_DEFAULT,
+      lightbarColor: hasLightbar
+        ? { r: view.getUint8(31), g: view.getUint8(32), b: view.getUint8(33) }
+        : { ...DEFAULT_CONFIG.lightbarColor },
+      resetLightOnExit: hasLightbar && view.getUint8(34) === 1,
+      lockLight: hasLightbar && view.getUint8(35) === 1,
     },
   };
 }

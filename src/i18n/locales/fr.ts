@@ -134,6 +134,8 @@ export const fr = {
       compatibility: "Compatibilité",
       compatibilityDescription: "Changer le mode d'identification de la manette.",
       integration: "Intégration GPIO",
+      lightbar: "Éclairage de la manette",
+      lightbarDescription: "Couleur à la connexion et comportement à la fermeture du jeu.",
       integrationDescription: "Piloter un voyant d'état externe ou une impulsion de connexion via un GPIO sûr.",
       touchpadMouse: "Pavé tactile en souris",
       touchpadMouseDescription: "Utilisez le pavé tactile comme souris pour naviguer sur le bureau. PS + clic du pavé l'active ou la désactive.",
@@ -148,6 +150,10 @@ export const fr = {
     disconnectOnDock: "Déconnexion sur dock",
     sleepOnDock: "Mettre le PC en veille sur dock",
     disablePicoLed: "Désactiver la LED Pico",
+    lightbarColor: "Couleur de la barre lumineuse",
+    restoreLightbar: "Rétablir le jaune par défaut",
+    resetLightOnExit: "Rétablir la couleur en quittant le jeu",
+    lockLight: "Verrouiller la couleur",
     micSelect: "Microphone",
     speakerSelect: "Haut-parleur / casque",
     enableWake: "Réveiller l'hôte avec PS",
@@ -214,6 +220,8 @@ export const fr = {
     help: {
       open: "Afficher les détails",
       close: "Fermer",
+      resetLightOnExit: "Réapplique la couleur choisie à la réception de ResetLight.",
+      lockLight: "Ignore les changements de couleur des jeux et applications. Vous pouvez toujours modifier la couleur ici.",
       hapticsGain: "Par défaut : 1.0",
       speakerVolume:
         "Aucun réglage manuel n'est généralement nécessaire. Les jeux règlent normalement cette valeur à 100 après le lancement.\nSi vous voulez l'utiliser comme haut-parleur classique, réglez-la dans le panneau audio du système.",
@@ -371,6 +379,7 @@ export const fr = {
     disabled: "Désactivé",
   },
   validation: {
+    lightbarColor: "Les valeurs R, G et B doivent être des entiers entre 0 et 255",
     hapticsGain: "Le gain haptique doit être compris entre 1.0 et 2.0",
     speakerVolume: "Le volume du haut-parleur doit être compris entre 0 et 127",
     headsetVolume: "Le volume du casque doit être compris entre 0 et 127",

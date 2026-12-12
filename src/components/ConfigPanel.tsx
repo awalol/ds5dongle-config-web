@@ -1,4 +1,4 @@
-import { AlertTriangle, Cable, Gauge, Gamepad2, MousePointer2, SlidersHorizontal, Volume2, Zap } from "lucide-react";
+import { AlertTriangle, Cable, Gauge, Gamepad2, MousePointer2, Palette, SlidersHorizontal, Volume2, Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { UseDs5BridgeResult } from "../hooks/useDs5Bridge";
@@ -14,6 +14,7 @@ import { AudioDeviceSelectControl } from "./config/AudioDeviceSelectControl";
 import { ControllerModeControl } from "./config/ControllerModeControl";
 import { FloatControl } from "./config/FloatControl";
 import { IntegerControl } from "./config/IntegerControl";
+import { LightbarColorControl } from "./config/LightbarColorControl";
 import { LockVolumeControl } from "./config/LockVolumeControl";
 import { PollingRateControl } from "./config/PollingRateControl";
 import { StatusGpioModeControl } from "./config/StatusGpioModeControl";
@@ -163,6 +164,39 @@ export function ConfigPanel({ bridge }: ConfigPanelProps) {
                 helpContent={t("config.help.packetMode")}
                 disabled={controlsDisabled}
                 onChange={(value) => bridge.setDraftField("packetMode", value ? 1 : 0)}
+              />
+            </div>
+          </section>
+
+          <section className="config-section">
+            <div className="config-section-heading">
+              <span className="config-section-icon">
+                <Palette size={17} />
+              </span>
+              <div>
+                <h3>{t("config.sections.lightbar")}</h3>
+                <p>{t("config.sections.lightbarDescription")}</p>
+              </div>
+            </div>
+            <div className="control-stack compact-stack">
+              <LightbarColorControl
+                value={bridge.draft.lightbarColor}
+                disabled={controlsDisabled}
+                onChange={(value) => bridge.setDraftField("lightbarColor", value)}
+              />
+              <ToggleControl
+                label={t("config.resetLightOnExit")}
+                value={bridge.draft.resetLightOnExit}
+                helpContent={t("config.help.resetLightOnExit")}
+                disabled={controlsDisabled}
+                onChange={(value) => bridge.setDraftField("resetLightOnExit", value)}
+              />
+              <ToggleControl
+                label={t("config.lockLight")}
+                value={bridge.draft.lockLight}
+                helpContent={t("config.help.lockLight")}
+                disabled={controlsDisabled}
+                onChange={(value) => bridge.setDraftField("lockLight", value)}
               />
             </div>
           </section>

@@ -698,6 +698,21 @@ h2 {
   box-shadow: 0 24px 70px rgb(15 23 42 / 28%);
 }
 
+.lightbar-dialog {
+  margin: auto;
+  width: min(390px, 100% - 24px);
+  max-height: calc(100dvh - 24px);
+}
+
+.lightbar-dialog::backdrop {
+  background: rgb(15 23 42 / 48%);
+}
+
+.lightbar-dialog .react-colorful {
+  width: 100%;
+  height: 176px;
+}
+
 .help-dialog-header {
   display: flex;
   align-items: center;

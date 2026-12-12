@@ -23,16 +23,52 @@ const customized: ConfigBody = {
 };
 
 describe("config body wire layout", () => {
-  test("keeps version 5 and extends the body to 31 bytes", () => {
+  test("keeps version 5 and extends the body to 37 bytes", () => {
     const bytes = encodeConfigBody(customized);
 
     expect(CONFIG_BODY_VERSION).toBe(5);
-    expect(CONFIG_BODY_SIZE).toBe(31);
-    expect(bytes.length).toBe(31);
+    expect(CONFIG_BODY_SIZE).toBe(37);
+    expect(bytes.length).toBe(37);
     expect(bytes[0]).toBe(5);
     expect(bytes[22]).toBe(1); // packet_mode
     expect(bytes[23]).toBe(1); // disconnect_on_dock
     expect(bytes[24]).toBe(1); // sleep_on_dock
+  });
+
+  test("preserves the original yellow for short and zero-padded legacy reports", () => {
+    const bytes = encodeConfigBody(customized);
+    expect([...bytes.slice(31)]).toEqual([255, 215, 0, 0, 0, 1]);
+    const legacy = bytes.slice(0, 31);
+    const padded = new Uint8Array(63);
+    padded.set(legacy);
+    expect(decodeConfigBody(legacy)).toEqual(customized);
+    expect(decodeConfigBody(padded)).toEqual(customized);
+  });
+
+  test("distinguishes black from missing RGB and round trips the switches independently", () => {
+    for (const lightbarColor of [{ r: 0, g: 0, b: 0 }, { r: 17, g: 76, b: 255 }]) {
+      for (const resetLightOnExit of [false, true]) {
+        for (const lockLight of [false, true]) {
+          const config = { ...customized, lightbarColor, resetLightOnExit, lockLight };
+          const bytes = encodeConfigBody(config);
+          expect([...bytes.slice(31)]).toEqual([
+            lightbarColor.r, lightbarColor.g, lightbarColor.b, Number(resetLightOnExit), Number(lockLight), 1,
+          ]);
+          expect(decodeConfigBody(new Uint8Array([0xf7, ...bytes]))).toEqual(config);
+        }
+      }
+    }
+  });
+
+  test("validates RGB and includes all light bar settings in dirty checks", () => {
+    const config = { ...customized, lightbarColor: { r: -1, g: 3.6, b: 256 } };
+    expect(validateConfig(config)).toEqual([{ field: "lightbarColor" }]);
+    const normalized = normalizeConfig(config);
+    expect(normalized.lightbarColor).toEqual({ r: 0, g: 4, b: 255 });
+    expect(configsEqual(customized, normalized)).toBe(false);
+    expect(configsEqual(customized, { ...customized, lockLight: true })).toBe(false);
+    expect(configsEqual(customized, { ...customized, resetLightOnExit: true })).toBe(false);
+    expect(configsEqual(customized, normalizeConfig(customized))).toBe(true);
   });
 
   test("encodes the touchpad mouse fields at bytes 25-30", () => {
