@@ -625,10 +625,6 @@ h1 { font-size: 1.375rem; font-weight: 500; }
   vector-effect: non-scaling-stroke;
 }
 
-.controller-artwork :is(#t1, #t2) {
-  display: none;
-}
-
 /* State classes only re-point the shared colour tokens while
    `.controller-part-active` carries the structural rules, so both artworks pick
    up the exact same hover, selection and mapped-output colours. */
