@@ -66,6 +66,10 @@ export const BUTTON_TRANSLATION_KEYS = [
 export const BUTTON_REMAP_COUNT = BUTTON_NAMES.length;
 export const BUTTON_SOURCE_COUNT = BUTTON_REMAP_COUNT - 1;
 export const BUTTON_DISABLE_ID = BUTTON_REMAP_COUNT - 1;
+export const TOUCHPAD_ZONES = ["topLeft", "bottomLeft", "topRight", "bottomRight"] as const;
+export const TOUCHPAD_EVENTS = ["touch", "click"] as const;
+export const REMAP_SLOT_COUNT = BUTTON_REMAP_COUNT + TOUCHPAD_ZONES.length * TOUCHPAD_EVENTS.length;
+const TOUCHPAD_REMAP_MARKER = 0xa1;
 export const DUALSENSE_BUTTON_SOURCE_COUNT = 23;
 export const DPAD_MAX_ID = 7;
 
@@ -161,7 +165,7 @@ export interface ShortcutSlot {
 }
 
 export const DEFAULT_BUTTON_REMAP: readonly number[] = Object.freeze(
-  Array.from({ length: BUTTON_REMAP_COUNT }, (_, index) => index),
+  Array.from({ length: REMAP_SLOT_COUNT }, (_, index) => Math.min(index, BUTTON_DISABLE_ID)),
 );
 
 export function createDisabledShortcut(): ShortcutSlot {
@@ -180,7 +184,8 @@ export function createDefaultShortcutSlots(): ShortcutSlot[] {
 
 export function decodeButtonRemap(source: ArrayBuffer | DataView | Uint8Array): number[] {
   const bytes = reportPayload(source, REPORT_BUTTON_REMAP, BUTTON_REMAP_COUNT);
-  const remap = Array.from(bytes.slice(0, BUTTON_REMAP_COUNT));
+  const count = bytes[REMAP_SLOT_COUNT] === TOUCHPAD_REMAP_MARKER ? REMAP_SLOT_COUNT : BUTTON_REMAP_COUNT;
+  const remap = Array.from(bytes.slice(0, count));
   const invalidIndex = remap.findIndex((button) => button < 0 || button >= BUTTON_REMAP_COUNT);
 
   if (invalidIndex >= 0) {
@@ -194,14 +199,16 @@ export function decodeButtonRemap(source: ArrayBuffer | DataView | Uint8Array): 
 }
 
 export function encodeButtonRemap(remap: readonly number[]): Uint8Array<ArrayBuffer> {
-  if (remap.length !== BUTTON_REMAP_COUNT) {
+  if (remap.length !== BUTTON_REMAP_COUNT && remap.length !== REMAP_SLOT_COUNT) {
     throw new ButtonProtocolError("invalidRemapLength", {
       count: remap.length,
-      expected: BUTTON_REMAP_COUNT,
+      expected: REMAP_SLOT_COUNT,
     });
   }
 
-  const bytes = new Uint8Array(new ArrayBuffer(BUTTON_REMAP_COUNT));
+  const extended = remap.length === REMAP_SLOT_COUNT;
+  const bytes = new Uint8Array(new ArrayBuffer(extended ? REMAP_SLOT_COUNT + 1 : BUTTON_REMAP_COUNT));
+  if (extended) bytes[REMAP_SLOT_COUNT] = TOUCHPAD_REMAP_MARKER;
   remap.forEach((button, index) => {
     if (!Number.isInteger(button) || button < 0 || button >= BUTTON_REMAP_COUNT) {
       throw new ButtonProtocolError("invalidRemap", { index, value: button });
@@ -368,7 +375,7 @@ function reportPayload(
     });
   }
 
-  return bytes.slice(offset, offset + expectedSize);
+  return bytes.subarray(offset);
 }
 
 function toUint8Array(source: ArrayBuffer | DataView | Uint8Array): Uint8Array {

@@ -11,7 +11,7 @@ import {
 } from "../protocol/config";
 import {
   BUTTON_REMAP_COUNT,
-  BUTTON_SOURCE_COUNT,
+  BUTTON_DISABLE_ID,
   DEFAULT_BUTTON_REMAP,
   SHORTCUT_COUNT,
   ShortcutSlot,
@@ -408,7 +408,8 @@ export function useDs5Bridge(): UseDs5BridgeResult {
       !clientRef.current?.device.opened ||
       !Number.isInteger(source) ||
       source < 0 ||
-      source >= BUTTON_SOURCE_COUNT ||
+      source === BUTTON_DISABLE_ID ||
+      source >= buttonRemap.length ||
       !Number.isInteger(target) ||
       target < 0 ||
       target >= BUTTON_REMAP_COUNT
@@ -422,13 +423,13 @@ export function useDs5Bridge(): UseDs5BridgeResult {
       return next;
     });
     setSaveState("dirty");
-  }, []);
+  }, [buttonRemap.length]);
 
   const resetButtonRemap = useCallback(() => {
     if (!clientRef.current?.device.opened) {
       return;
     }
-    setButtonRemapState([...DEFAULT_BUTTON_REMAP]);
+    setButtonRemapState((current) => DEFAULT_BUTTON_REMAP.slice(0, current.length));
     setSaveState("dirty");
   }, []);
 

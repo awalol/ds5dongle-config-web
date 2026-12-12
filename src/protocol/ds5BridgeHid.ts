@@ -137,7 +137,7 @@ export class Ds5BridgeHidClient {
   async applyButtonRemap(remap: readonly number[]): Promise<number[]> {
     await this.open();
     // The HID descriptor declares report 0xFA as a 63-byte feature report.
-    // Pad the 28-byte remap table because some host HID stacks reject short writes.
+    // Pad the remap table because some host HID stacks reject short writes.
     const report = new Uint8Array(new ArrayBuffer(FEATURE_REPORT_PAYLOAD_SIZE));
     report.set(encodeButtonRemap(remap));
     await this.device.sendFeatureReport(REPORT_BUTTON_REMAP, report);
@@ -237,7 +237,7 @@ function commandReport(command: number, payload = 0x00): Uint8Array<ArrayBuffer>
 }
 
 function settleFeatureReport(): Promise<void> {
-  return new Promise((resolve) => window.setTimeout(resolve, HID_SET_REPORT_DELAY_MS));
+  return new Promise((resolve) => setTimeout(resolve, HID_SET_REPORT_DELAY_MS));
 }
 
 function decodeFirmwareVersion(source: ArrayBuffer | DataView | Uint8Array): string {

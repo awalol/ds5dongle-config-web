@@ -55,14 +55,14 @@ export function decodePressedButtons(reportId: number, data: DataView): number[]
  */
 export function resolvePhysicalButton(reported: number, remap: readonly number[]): number {
   // Stick directions are never remapped.
-  if (reported >= BUTTON_REMAP_COUNT || remap.length !== BUTTON_REMAP_COUNT || remap[reported] === reported) {
+  if (reported >= BUTTON_REMAP_COUNT || remap.length < BUTTON_REMAP_COUNT || remap[reported] === reported) {
     return reported;
   }
 
   // The reported control is mapped elsewhere, so the press came from whichever
   // source targets it. Several sources can share a target; the first one wins.
   const source = remap.indexOf(reported);
-  return source >= 0 ? source : reported;
+  return source >= 0 && source < BUTTON_REMAP_COUNT ? source : reported;
 }
 
 function collectBits(pressed: number[], bits: number, buttonIds: readonly (number | null)[]) {
