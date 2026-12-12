@@ -1,4 +1,8 @@
-import { ChevronDown, Languages } from "lucide-react";
+import { useId, useState } from "react";
+import Button from "@mui/material/Button";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import { Check, ChevronDown, Languages } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 type SupportedLanguage = "en" | "ru" | "zh" | "fr";
@@ -15,42 +19,56 @@ const languageOptions: Array<{
 
 export function LanguageSwitcher() {
   const { i18n, t } = useTranslation();
-  const currentLanguage = getSupportedLanguage(i18n.resolvedLanguage ?? i18n.language);
+  const menuId = useId();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const language = (i18n.resolvedLanguage ?? i18n.language)?.split("-")[0];
+  const current = languageOptions.find(({ value }) => value === language) ?? languageOptions[0];
+  const label = `${t("language.label")}: ${t(current.labelKey)}`;
 
   return (
-    <div className="language-switcher" aria-label={t("language.label")}>
-      <Languages size={16} />
-      <div className="language-select-wrapper">
-        <select
-          className="language-select"
-          value={currentLanguage}
-          aria-label={t("language.label")}
-          onChange={(event) => void i18n.changeLanguage(event.target.value)}
-        >
-          {languageOptions.map(({ value, labelKey }) => (
-            <option key={value} value={value}>
-              {t(labelKey)}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="language-select-chevron" size={14} aria-hidden="true" />
-      </div>
-    </div>
+    <>
+      <Button
+        className="language-switcher"
+        variant="text"
+        aria-label={label}
+        title={label}
+        aria-haspopup="menu"
+        aria-expanded={Boolean(anchor)}
+        aria-controls={anchor ? menuId : undefined}
+        onClick={(event) => setAnchor(event.currentTarget)}
+      >
+        <Languages size={19} aria-hidden="true" />
+        <span className="language-name" lang={current.value}>{t(current.labelKey)}</span>
+        <ChevronDown className="language-chevron" size={16} aria-hidden="true" />
+      </Button>
+      <Menu
+        anchorEl={anchor}
+        open={Boolean(anchor)}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+        slotProps={{
+          paper: { className: "language-menu", elevation: 3 },
+          list: { id: menuId, "aria-label": t("language.label") },
+        }}
+      >
+        {languageOptions.map(({ value, labelKey }) => (
+          <MenuItem
+            key={value}
+            lang={value}
+            role="menuitemradio"
+            aria-checked={value === current.value}
+            selected={value === current.value}
+            onClick={() => {
+              setAnchor(null);
+              if (value !== current.value) void i18n.changeLanguage(value);
+            }}
+          >
+            {t(labelKey)}
+            {value === current.value && <Check size={19} aria-hidden="true" />}
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
   );
-}
-
-function getSupportedLanguage(language: string | undefined): SupportedLanguage {
-  if (language?.startsWith("ru")) {
-    return "ru";
-  }
-
-  if (language?.startsWith("zh")) {
-    return "zh";
-  }
-
-  if (language?.startsWith("fr")) {
-    return "fr";
-  }
-
-  return "en";
 }

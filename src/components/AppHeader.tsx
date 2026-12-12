@@ -1,20 +1,18 @@
 import { useState } from "react";
-import { CheckCircle2, RefreshCw, Usb } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
+import IconButton from "@mui/material/IconButton";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import type { ThemeMode } from "@/hooks/useTheme";
 import { refreshWebCache } from "@/pwa";
 
 interface AppHeaderProps {
-  isConnected: boolean;
-  statusText: string;
   theme: ThemeMode;
   onThemeChange: (theme: ThemeMode) => void;
 }
 
-export function AppHeader({ isConnected, statusText, theme, onThemeChange }: AppHeaderProps) {
+export function AppHeader({ theme, onThemeChange }: AppHeaderProps) {
   const { t } = useTranslation();
   const [isRefreshingCache, setIsRefreshingCache] = useState(false);
 
@@ -35,27 +33,21 @@ export function AppHeader({ isConnected, statusText, theme, onThemeChange }: App
   return (
     <header className="app-header">
       <div className="brand-lockup">
-        <img className="app-icon" src="/pwa-icon.svg" alt="" aria-hidden="true" />
+        <img className="app-icon" src="/pwa-192x192.png" alt="" />
         <h1>{t("app.title")}</h1>
       </div>
       <div className="header-actions">
         <LanguageSwitcher />
         <ThemeSwitcher theme={theme} onThemeChange={onThemeChange} />
-        <Button
+        <IconButton
           type="button"
-          variant="outline"
-          size="icon"
           onClick={handleRefreshCache}
           disabled={isRefreshingCache}
           title={t("pwa.refreshCacheTitle")}
           aria-label={t("pwa.refreshCache")}
         >
-          <RefreshCw className={isRefreshingCache ? "animate-spin" : undefined} size={16} />
-        </Button>
-        <div className={`status-pill ${isConnected ? "connected" : ""}`}>
-          {isConnected ? <CheckCircle2 size={16} /> : <Usb size={16} />}
-          <span>{statusText}</span>
-        </div>
+          <RefreshCw className={isRefreshingCache ? "animate-spin" : undefined} size={19} />
+        </IconButton>
       </div>
     </header>
   );

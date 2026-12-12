@@ -1,6 +1,7 @@
 import { Laptop, Moon, Sun } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import type { ThemeMode } from "@/hooks/useTheme";
 
 interface ThemeSwitcherProps {
@@ -18,22 +19,13 @@ export function ThemeSwitcher({ theme, onThemeChange }: ThemeSwitcherProps) {
   const { t } = useTranslation();
 
   return (
-    <div className="theme-switcher" aria-label={t("theme.label")}>
-      <Tabs value={theme} onValueChange={(value) => onThemeChange(value as ThemeMode)}>
-        <TabsList className="grid h-9 w-[132px] grid-cols-3">
-          {themeOptions.map(({ value, icon: Icon }) => (
-            <TabsTrigger
-              key={value}
-              value={value}
-              title={t(`theme.${value}`)}
-              aria-label={t(`theme.${value}`)}
-              className="h-7 text-xs font-bold"
-            >
-              <Icon size={14} />
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-    </div>
+    <ToggleButtonGroup className="theme-switcher" aria-label={t("theme.label")} exclusive
+      value={theme} onChange={(_, value) => value && onThemeChange(value)}>
+      {themeOptions.map(({ value, icon: Icon }) => (
+        <ToggleButton key={value} value={value} title={t(`theme.${value}`)} aria-label={t(`theme.${value}`)}>
+          <Icon size={18} />
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
   );
 }

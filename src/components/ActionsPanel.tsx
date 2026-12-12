@@ -1,86 +1,75 @@
-import { Download, Power, RefreshCw, RotateCcw, Save } from "lucide-react";
+import { Cpu, RefreshCw, RotateCcw, Save, Sparkles, Touchpad, Volume2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { UseDs5BridgeResult } from "../hooks/useDs5Bridge";
+import Button from "@mui/material/Button";
+import ButtonBase from "@mui/material/ButtonBase";
+import type { UseDs5BridgeResult } from "../hooks/useDs5Bridge";
+import { configGroups, type ConfigGroup } from "../navigation";
+
+const groupIcons = { controller: Sparkles, audio: Volume2, touchpad: Touchpad, system: Cpu };
 
 interface ActionsPanelProps {
   bridge: UseDs5BridgeResult;
   isBusy: boolean;
+  group: ConfigGroup;
 }
 
-export function ActionsPanel({ bridge, isBusy }: ActionsPanelProps) {
+export function ActionsPanel({ bridge, isBusy, group }: ActionsPanelProps) {
   const { t } = useTranslation();
+  const disabled = !bridge.client || isBusy;
+  const GroupIcon = groupIcons[group];
 
   return (
-    <Card className="panel side-panel">
-      <CardHeader className="p-0">
-        <CardTitle className="panel-title">
-          <Download size={18} />
-          <h2>{t("actions.title")}</h2>
-        </CardTitle>
-      </CardHeader>
-
-      <CardContent className="action-stack p-0">
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          onClick={bridge.readConfig}
-          disabled={!bridge.client || isBusy}
-          title={t("actions.readTitle")}
-        >
-          <RefreshCw size={17} />
-          {t("actions.read")}
-        </Button>
-        <Button
-          type="button"
-          className="w-full bg-blue-600 text-white hover:bg-blue-700"
-          onClick={bridge.saveToFlash}
-          disabled={!bridge.client || isBusy || bridge.isDirty}
-          title={bridge.isDirty ? t("actions.saveDirtyTitle") : t("actions.saveTitle")}
-        >
-          <Save size={17} />
-          {t("actions.save")}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          onClick={bridge.reconnectUsb}
-          disabled={!bridge.client || isBusy}
-          title={t("actions.reconnectTitle")}
-        >
-          <Power size={17} />
-          {t("actions.reconnect")}
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          className="w-full"
-          onClick={bridge.resetToDefaults}
-          disabled={!bridge.client || isBusy || bridge.isDefaultConfig}
-          title={t("actions.resetTitle")}
-        >
-          <RotateCcw size={17} />
-          {t("actions.reset")}
-        </Button>
-      </CardContent>
-
-      <CardContent className="p-0">
-        <div className="state-box">
-          <div className="label">{t("actions.state")}</div>
-          <strong>{bridge.statusText}</strong>
-          {bridge.issues.length > 0 && (
-            <ul>
-              {bridge.issues.map((issue) => (
-                <li key={issue.field}>{t(`validation.${issue.field}`)}</li>
-              ))}
-            </ul>
-          )}
-          {bridge.needsUsbReconnect && <div className="state-warning">{t("actions.reconnectRequired")}</div>}
+    <>
+      <div className="feature-page-header">
+        <div className="feature-page-title">
+          <span className="feature-page-icon" aria-hidden="true"><GroupIcon size={20} /></span>
+          <div>
+            <h2>{t(`config.groups.${group}`)}</h2>
+            <p>{t(`config.groupDescriptions.${group}`)}</p>
+          </div>
         </div>
-      </CardContent>
-    </Card>
+        <div className="feature-page-actions">
+          <Button type="button" variant="outlined" onClick={bridge.readConfig}
+            disabled={disabled} title={t("actions.readTitle")}>
+            <RefreshCw size={16} />
+            {t("actions.read")}
+          </Button>
+          <Button type="button" variant="text" onClick={bridge.resetToDefaults}
+            disabled={disabled || bridge.isDefaultConfig} title={t("actions.resetTitle")}>
+            <RotateCcw size={16} />
+            {t("actions.reset")}
+          </Button>
+          <Button type="button" onClick={bridge.saveToFlash} disabled={disabled || bridge.isDirty}
+            title={bridge.isDirty ? t("actions.saveDirtyTitle") : t("actions.saveTitle")}>
+            <Save size={16} />
+            {t("actions.save")}
+          </Button>
+        </div>
+      </div>
+      <div className="config-mobile-tabs" role="navigation" aria-label={t("nav.config")}>
+        {configGroups.map((id) => {
+          const Icon = groupIcons[id];
+          const selected = id === group;
+          const href = id === "controller" ? "#config" : `#config/${id}`;
+          return (
+            <ButtonBase
+              key={id}
+              component="a"
+              href={href}
+              className="config-mobile-tab"
+              aria-current={selected ? "page" : undefined}
+            >
+              <Icon size={16} aria-hidden="true" />
+              <span>{t(`config.groups.${id}`)}</span>
+            </ButtonBase>
+          );
+        })}
+      </div>
+      {bridge.issues.length > 0 && (
+        <ul className="feature-warning" role="alert">
+          {bridge.issues.map((issue) => <li key={issue.field}>{t(`validation.${issue.field}`)}</li>)}
+        </ul>
+      )}
+    </>
   );
 }

@@ -3,12 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { ConfigPanel } from "../src/components/ConfigPanel";
+import { getRoute, type ConfigGroup } from "../src/navigation";
 import { PlayerLightBatteryHelp } from "../src/components/config/PlayerLightBatteryHelp";
 import { resources } from "../src/i18n/locales";
 import type { UseDs5BridgeResult } from "../src/hooks/useDs5Bridge";
 import { DEFAULT_CONFIG, type ConfigBody } from "../src/protocol/config";
 
-async function renderConfigPanel(language: string, overrides: Partial<ConfigBody> = {}) {
+async function renderConfigPanel(language: string, group: ConfigGroup, overrides: Partial<ConfigBody> = {}) {
   const i18n = createInstance();
   await i18n.init({ resources, lng: language, fallbackLng: "en" });
   const bridge = {
@@ -20,16 +21,25 @@ async function renderConfigPanel(language: string, overrides: Partial<ConfigBody
 
   const html = renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
-      <ConfigPanel bridge={bridge} />
+      <ConfigPanel bridge={bridge} group={group} />
     </I18nextProvider>,
   );
 
   return { html, t: i18n.t.bind(i18n) };
 }
 
+test("configuration links select the requested page and preserve the default route", () => {
+  for (const hash of ["", "#config", "#config/controller", "#config/unknown"]) {
+    expect(getRoute(hash)).toEqual({ page: "config", group: "controller" });
+  }
+  for (const group of ["audio", "touchpad", "system"]) {
+    expect(getRoute(`#config/${group}`)).toEqual({ page: "config", group });
+  }
+});
+
 for (const language of ["en", "zh"]) {
   test(`${language}: warns below 32 frames and offers single packet mode`, async () => {
-    const { html, t } = await renderConfigPanel(language, { audioBufferLength: 31, packetMode: 0 });
+    const { html, t } = await renderConfigPanel(language, "audio", { audioBufferLength: 31, packetMode: 0 });
 
     expect(html).toContain("config-inline-hint");
     expect(html).toContain(t("config.singlePacketHint"));
@@ -38,31 +48,35 @@ for (const language of ["en", "zh"]) {
 }
 
 test("hides the hint at 32 frames and when single packet mode is already on", async () => {
-  const atThreshold = await renderConfigPanel("en", { audioBufferLength: 32, packetMode: 0 });
-  const alreadySingle = await renderConfigPanel("en", { audioBufferLength: 16, packetMode: 1 });
+  const atThreshold = await renderConfigPanel("en", "audio", { audioBufferLength: 32, packetMode: 0 });
+  const alreadySingle = await renderConfigPanel("en", "audio", { audioBufferLength: 16, packetMode: 1 });
 
   expect(atThreshold.html).not.toContain("config-inline-hint");
   expect(alreadySingle.html).not.toContain("config-inline-hint");
 });
 
-test("offers 250, 500, 1000 Hz and real-time polling modes", async () => {
-  const { html } = await renderConfigPanel("en");
+test("offers 250, 500, 1000 Hz and real-time polling modes in USB & system", async () => {
+  const { html } = await renderConfigPanel("en", "system");
+  const controller = await renderConfigPanel("en", "controller");
 
   for (const label of ["250 Hz", "500 Hz", "1000 Hz", "Real-time"]) {
     expect(html).toContain(label);
+    expect(controller.html).not.toContain(label);
   }
 });
 
-test("renders the new dock and packet toggles", async () => {
-  const { html, t } = await renderConfigPanel("en", { packetMode: 1, disconnectOnDock: true, sleepOnDock: true });
-
+test("renders packet and dock toggles only on their respective pages", async () => {
+  const { html, t } = await renderConfigPanel("en", "audio", { packetMode: 1 });
+  const system = await renderConfigPanel("en", "system", { disconnectOnDock: true, sleepOnDock: true });
   expect(html).toContain(t("config.packetMode"));
-  expect(html).toContain(t("config.disconnectOnDock"));
-  expect(html).toContain(t("config.sleepOnDock"));
+  expect(html).not.toContain(t("config.disconnectOnDock"));
+  expect(system.html).not.toContain(t("config.packetMode"));
+  expect(system.html).toContain(t("config.disconnectOnDock"));
+  expect(system.html).toContain(t("config.sleepOnDock"));
 });
 
 test("shows a light bar swatch, RGB fields and player light controls", async () => {
-  const { html, t } = await renderConfigPanel("zh");
+  const { html, t } = await renderConfigPanel("zh", "controller");
   expect(html).toContain("#FFD700");
   expect(html).toContain("游戏退出以后重设灯光");
   expect(t("config.help.resetLightOnExit")).toBe("在收到ResetLight以后重写灯光");

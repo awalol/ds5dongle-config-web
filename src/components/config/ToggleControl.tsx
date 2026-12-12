@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Switch } from "@/components/ui/switch";
+import Switch from "@mui/material/Switch";
 import { ConfigHelpButton } from "./ConfigHelpButton";
 
 interface ToggleControlProps {
@@ -15,17 +15,16 @@ export function ToggleControl({ label, value, helpContent, disabled = false, onC
   const { t } = useTranslation();
 
   return (
-    <div className="control-row toggle-row" aria-disabled={disabled}>
+    <div className="control-row toggle-row">
       <span className="control-label">
         <strong>{label}</strong>
         {helpContent && <ConfigHelpButton title={label} content={helpContent} />}
       </span>
       <Switch
-        aria-label={label}
+        slotProps={{ input: { role: "switch", "aria-label": label, "aria-checked": value } }}
         checked={value}
-        onCheckedChange={onChange}
+        onChange={(event) => onChange(event.target.checked)}
         disabled={disabled}
-        className="justify-self-end"
         title={value ? t("toggle.enabled") : t("toggle.disabled")}
       />
     </div>

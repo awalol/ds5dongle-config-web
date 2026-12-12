@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import { POLLING_RATE_OPTIONS, PollingRateMode } from "../../protocol/config";
 import { ConfigHelpButton } from "./ConfigHelpButton";
 
@@ -21,33 +22,17 @@ export function PollingRateControl({ value, helpContent, disabled = false, onCha
   };
 
   return (
-    <div className="control-row" aria-disabled={disabled}>
+    <div className="control-row">
       <span className="control-label">
         <strong>{label}</strong>
         {helpContent && <ConfigHelpButton title={label} content={helpContent} />}
       </span>
-      <Tabs
-        value={String(value)}
-        onValueChange={(next) => {
-          if (!disabled) {
-            onChange(Number(next) as PollingRateMode);
-          }
-        }}
-        className="w-full"
-      >
-        <TabsList className="grid h-10 w-full grid-cols-4">
-          {POLLING_RATE_OPTIONS.map((option) => (
-            <TabsTrigger
-              key={option.value}
-              value={String(option.value)}
-              disabled={disabled}
-              className="h-8 text-sm font-bold"
-            >
-              {optionLabels[option.value]}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      <ToggleButtonGroup exclusive fullWidth value={value} disabled={disabled} aria-label={label}
+        onChange={(_, next) => next !== null && onChange(next)}>
+        {POLLING_RATE_OPTIONS.map((option) => (
+          <ToggleButton key={option.value} value={option.value}>{optionLabels[option.value]}</ToggleButton>
+        ))}
+      </ToggleButtonGroup>
     </div>
   );
 }

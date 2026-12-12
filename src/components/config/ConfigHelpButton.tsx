@@ -1,4 +1,8 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
+import Dialog from "@mui/material/Dialog";
+import DialogContent from "@mui/material/DialogContent";
+import DialogTitle from "@mui/material/DialogTitle";
+import IconButton from "@mui/material/IconButton";
 import { CircleHelp, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -11,63 +15,24 @@ export function ConfigHelpButton({ title, content }: ConfigHelpButtonProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const titleId = useId();
-  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    closeButtonRef.current?.focus();
-
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open]);
+  const label = `${t("config.help.open")}: ${title}`;
 
   return (
     <>
-      <button
-        type="button"
-        className="config-help-button"
-        aria-label={`${t("config.help.open")}: ${title}`}
-        title={`${t("config.help.open")}: ${title}`}
-        onClick={() => setOpen(true)}
-      >
-        <CircleHelp size={15} aria-hidden="true" />
-      </button>
-
-      {open && (
-        <div className="help-dialog-overlay" role="presentation" onClick={() => setOpen(false)}>
-          <div
-            className="help-dialog"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="help-dialog-header">
-              <h2 id={titleId}>{title}</h2>
-              <button
-                type="button"
-                className="help-dialog-close"
-                aria-label={t("config.help.close")}
-                title={t("config.help.close")}
-                ref={closeButtonRef}
-                onClick={() => setOpen(false)}
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-            {typeof content === "string" ? <p>{content}</p> : content}
-          </div>
-        </div>
-      )}
+      <IconButton size="small" aria-label={label} title={label} onClick={() => setOpen(true)}>
+        <CircleHelp size={16} />
+      </IconButton>
+      <Dialog open={open} onClose={() => setOpen(false)} aria-labelledby={titleId}>
+        <DialogTitle className="help-dialog-header" id={titleId}>
+          {title}
+          <IconButton aria-label={t("config.help.close")} onClick={() => setOpen(false)}>
+            <X size={20} />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent className="help-dialog-content">
+          {typeof content === "string" ? <p>{content}</p> : content}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

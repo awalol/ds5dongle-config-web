@@ -15,21 +15,21 @@ export function PlayerLightBatteryHelp() {
   return (
     <>
       <p>{t("config.help.playerLightBattery")}</p>
-      <dl className="mt-3 divide-y divide-border text-sm tabular-nums">
+      <dl className="battery-levels">
         {BATTERY_LEVELS.map(({ range, lights }) => (
-          <div key={range} className="flex items-center justify-between gap-2 py-2">
+          <div key={range}>
             <dt>{range}</dt>
-            <dd className="flex items-center gap-4">
-              <span className="flex gap-1.5" aria-hidden="true">
+            <dd>
+              <span aria-hidden="true">
                 {[1, 2, 3, 4, 5].map((position) => (
                   <Circle
                     key={position}
                     size={13}
-                    className={lights.includes(position) ? "fill-current text-primary" : "text-muted-foreground"}
+                    className={lights.includes(position) ? "fill-current" : undefined}
                   />
                 ))}
               </span>
-              <span className="text-muted-foreground">{lights.length} / 5</span>
+              <span>{lights.length} / 5</span>
             </dd>
           </div>
         ))}

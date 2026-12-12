@@ -1,8 +1,15 @@
-import { AlertTriangle, Cable, Gauge, Gamepad2, MousePointer2, Palette, SlidersHorizontal, Volume2, Zap } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { UseDs5BridgeResult } from "../hooks/useDs5Bridge";
+import type { ReactNode } from "react";
 import {
+  AlertTriangle, Cpu, Gauge, Headphones, MousePointer2, Palette, Touchpad, Usb, Zap, type LucideIcon,
+} from "lucide-react";
+import { useTranslation } from "react-i18next";
+import Button from "@mui/material/Button";
+import type { ConfigGroup } from "../navigation";
+import type { UseDs5BridgeResult } from "../hooks/useDs5Bridge";
+import {
+  type ConfigBody,
+  AUDIO_DEVICE_SELECT_OPTIONS,
+  PICO2_W_STATUS_GPIO_PINS,
   fieldIssue,
   shouldSuggestSinglePacket,
   STATUS_GPIO_DISABLED,
@@ -10,407 +17,191 @@ import {
   TOUCHPAD_MOUSE_SPEED_MAX,
   TOUCHPAD_MOUSE_SPEED_MIN,
 } from "../protocol/config";
-import { AudioDeviceSelectControl } from "./config/AudioDeviceSelectControl";
 import { ControllerModeControl } from "./config/ControllerModeControl";
-import { FloatControl } from "./config/FloatControl";
-import { IntegerControl } from "./config/IntegerControl";
+import { NumberControl } from "./config/NumberControl";
 import { LightbarColorControl } from "./config/LightbarColorControl";
-import { LockVolumeControl } from "./config/LockVolumeControl";
 import { PlayerLightBatteryHelp } from "./config/PlayerLightBatteryHelp";
 import { PollingRateControl } from "./config/PollingRateControl";
-import { StatusGpioModeControl } from "./config/StatusGpioModeControl";
-import { StatusGpioPinControl } from "./config/StatusGpioPinControl";
+import { SelectControl } from "./config/SelectControl";
 import { ToggleControl } from "./config/ToggleControl";
-import { TouchpadMouseModeControl } from "./config/TouchpadMouseModeControl";
 
 const TOUCHPAD_GESTURES = ["move", "scroll", "leftClick", "rightClick", "drag", "toggle"] as const;
 
 interface ConfigPanelProps {
   bridge: UseDs5BridgeResult;
+  group: ConfigGroup;
 }
 
-export function ConfigPanel({ bridge }: ConfigPanelProps) {
-  const { t } = useTranslation();
-  const controlsDisabled = !bridge.isConnected;
-  const touchpadMouseDisabled = controlsDisabled || bridge.draft.touchpadMouse === 0;
-
+function Section({
+  icon: Icon,
+  title,
+  description,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
   return (
-    <Card className="panel config-panel">
-      <CardHeader className="p-0">
-        <CardTitle className="panel-title">
-          <SlidersHorizontal size={18} />
-          <h2>{t("config.title")}</h2>
-        </CardTitle>
-      </CardHeader>
-
-      <CardContent className="config-sections p-0">
-        <div className="config-column">
-          <section className="config-section config-section-featured">
-            <div className="config-section-heading">
-              <span className="config-section-icon">
-                <Volume2 size={17} />
-              </span>
-              <div>
-                <h3>{t("config.sections.feedback")}</h3>
-                <p>{t("config.sections.feedbackDescription")}</p>
-              </div>
-            </div>
-            <div className="control-stack">
-              <FloatControl
-                label={t("config.hapticsGain")}
-                value={bridge.draft.hapticsGain}
-                min={1}
-                max={2}
-                step={0.05}
-                helpContent={t("config.help.hapticsGain")}
-                issue={fieldIssue(bridge.issues, "hapticsGain")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("hapticsGain", value)}
-              />
-              {/*
-              <IntegerControl
-                label={t("config.speakerVolume")}
-                value={bridge.draft.speakerVolume}
-                min={0}
-                max={127}
-                helpContent={t("config.help.speakerVolume")}
-                issue={fieldIssue(bridge.issues, "speakerVolume")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("speakerVolume", value)}
-              />
-              <IntegerControl
-                label={t("config.headsetVolume")}
-                value={bridge.draft.headsetVolume}
-                min={0}
-                max={127}
-                helpContent={t("config.help.headsetVolume")}
-                issue={fieldIssue(bridge.issues, "headsetVolume")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("headsetVolume", value)}
-              />
-              */}
-              <IntegerControl
-                label={t("config.speakerGain")}
-                value={bridge.draft.speakerGain}
-                min={0}
-                max={7}
-                helpContent={t("config.help.speakerGain")}
-                issue={fieldIssue(bridge.issues, "speakerGain")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("speakerGain", value)}
-              />
-              <IntegerControl
-                label={t("config.triggerReduce")}
-                value={bridge.draft.triggerReduce}
-                min={0}
-                max={10}
-                helpContent={t("config.help.triggerReduce")}
-                issue={fieldIssue(bridge.issues, "triggerReduce")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("triggerReduce", value)}
-              />
-              <IntegerControl
-                label={t("config.audioBufferLength")}
-                value={bridge.draft.audioBufferLength}
-                min={16}
-                max={128}
-                helpContent={t("config.help.audioBufferLength")}
-                issue={fieldIssue(bridge.issues, "audioBufferLength")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("audioBufferLength", value)}
-              />
-              {shouldSuggestSinglePacket(bridge.draft) && (
-                <div className="config-inline-hint" role="status">
-                  <AlertTriangle size={16} aria-hidden="true" />
-                  <span>{t("config.singlePacketHint")}</span>
-                  <button
-                    type="button"
-                    disabled={controlsDisabled}
-                    onClick={() => bridge.setDraftField("packetMode", 1)}
-                  >
-                    {t("config.enableSinglePacket")}
-                  </button>
-                </div>
-              )}
-              <LockVolumeControl
-                label={t("config.lockVolume")}
-                value={bridge.draft.lockVolume}
-                helpContent={t("config.help.lockVolume")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("lockVolume", value)}
-              />
-            </div>
-          </section>
-
-          <section className="config-section">
-            <div className="config-section-heading">
-              <span className="config-section-icon">
-                <Gauge size={17} />
-              </span>
-              <div>
-                <h3>{t("config.sections.performance")}</h3>
-                <p>{t("config.sections.performanceDescription")}</p>
-              </div>
-            </div>
-            <div className="control-stack compact-stack">
-              <PollingRateControl
-                value={bridge.draft.pollingRateMode}
-                helpContent={t("config.help.pollingRateMode")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("pollingRateMode", value)}
-              />
-              <ToggleControl
-                label={t("config.packetMode")}
-                value={bridge.draft.packetMode === 1}
-                helpContent={t("config.help.packetMode")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("packetMode", value ? 1 : 0)}
-              />
-            </div>
-          </section>
-
-          <section className="config-section">
-            <div className="config-section-heading">
-              <span className="config-section-icon">
-                <Palette size={17} />
-              </span>
-              <div>
-                <h3>{t("config.sections.lightbar")}</h3>
-                <p>{t("config.sections.lightbarDescription")}</p>
-              </div>
-            </div>
-            <div className="control-stack compact-stack">
-              <LightbarColorControl
-                value={bridge.draft.lightbarColor}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("lightbarColor", value)}
-              />
-              <ToggleControl
-                label={t("config.resetLightOnExit")}
-                value={bridge.draft.resetLightOnExit}
-                helpContent={t("config.help.resetLightOnExit")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("resetLightOnExit", value)}
-              />
-              <ToggleControl
-                label={t("config.lockLight")}
-                value={bridge.draft.lockLight}
-                helpContent={t("config.help.lockLight")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("lockLight", value)}
-              />
-              <ToggleControl
-                label={t("config.playerLightBattery")}
-                value={bridge.draft.playerLightBattery}
-                helpContent={<PlayerLightBatteryHelp />}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("playerLightBattery", value)}
-              />
-            </div>
-          </section>
-
-          <section className="config-section">
-            <div className="config-section-heading">
-              <span className="config-section-icon">
-                <Cable size={17} />
-              </span>
-              <div>
-                <h3>{t("config.sections.integration")}</h3>
-                <p>{t("config.sections.integrationDescription")}</p>
-              </div>
-            </div>
-            <div className="control-stack compact-stack">
-              <StatusGpioPinControl
-                label={t("config.statusGpioPin")}
-                value={bridge.draft.statusGpioPin}
-                helpContent={t("config.help.statusGpioPin")}
-                issue={fieldIssue(bridge.issues, "statusGpioPin")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("statusGpioPin", value)}
-              />
-              <StatusGpioModeControl
-                label={t("config.statusGpioMode")}
-                value={bridge.draft.statusGpioMode}
-                helpContent={t("config.help.statusGpioMode")}
-                disabled={controlsDisabled || bridge.draft.statusGpioPin === STATUS_GPIO_DISABLED}
-                onChange={(value) => bridge.setDraftField("statusGpioMode", value)}
-              />
-            </div>
-          </section>
-        </div>
-
-        <div className="config-column">
-          <section className="config-section">
-            <div className="config-section-heading">
-              <span className="config-section-icon">
-                <Zap size={17} />
-              </span>
-              <div>
-                <h3>{t("config.sections.power")}</h3>
-                <p>{t("config.sections.powerDescription")}</p>
-              </div>
-            </div>
-            <div className="control-stack compact-stack">
-              <IntegerControl
-                label={`${t("config.inactiveTime")} (${t("config.inactiveTimeUnit")})`}
-                value={bridge.draft.inactiveTime}
-                min={0}
-                max={60}
-                helpContent={t("config.help.inactiveTime")}
-                issue={fieldIssue(bridge.issues, "inactiveTime")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("inactiveTime", value)}
-              />
-              <ToggleControl
-                label={t("config.disconnectOnDock")}
-                value={bridge.draft.disconnectOnDock}
-                helpContent={t("config.help.disconnectOnDock")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("disconnectOnDock", value)}
-              />
-              <ToggleControl
-                label={t("config.sleepOnDock")}
-                value={bridge.draft.sleepOnDock}
-                helpContent={t("config.help.sleepOnDock")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("sleepOnDock", value)}
-              />
-              <ToggleControl
-                label={t("config.disablePicoLed")}
-                value={bridge.draft.disablePicoLed}
-                helpContent={t("config.help.disablePicoLed")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("disablePicoLed", value)}
-              />
-              <ToggleControl
-                label={t("config.enableWake")}
-                value={bridge.draft.enableWake}
-                helpContent={t("config.help.enableWake")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("enableWake", value)}
-              />
-              <AudioDeviceSelectControl
-                label={t("config.micSelect")}
-                value={bridge.draft.micSelect}
-                helpContent={t("config.help.micSelect")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("micSelect", value)}
-              />
-              <AudioDeviceSelectControl
-                label={t("config.speakerSelect")}
-                value={bridge.draft.speakerSelect}
-                helpContent={t("config.help.speakerSelect")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("speakerSelect", value)}
-              />
-            </div>
-          </section>
-
-          <section className="config-section">
-            <div className="config-section-heading">
-              <span className="config-section-icon">
-                <Gamepad2 size={17} />
-              </span>
-              <div>
-                <h3>{t("config.sections.compatibility")}</h3>
-                <p>{t("config.sections.compatibilityDescription")}</p>
-              </div>
-            </div>
-            <div className="control-stack compact-stack">
-              <ControllerModeControl
-                value={bridge.draft.controllerMode}
-                helpContent={t("config.help.controllerMode")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("controllerMode", value)}
-              />
-              <ToggleControl
-                label={t("config.enableUsbSn")}
-                value={bridge.draft.enableUsbSn}
-                helpContent={t("config.help.enableUsbSn")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("enableUsbSn", value)}
-              />
-              <ToggleControl
-                label={t("config.enableKeyboard")}
-                value={bridge.draft.enableKeyboard}
-                helpContent={t("config.help.enableKeyboard")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("enableKeyboard", value)}
-              />
-            </div>
-          </section>
-
-          <section className="config-section">
-            <div className="config-section-heading">
-              <span className="config-section-icon">
-                <MousePointer2 size={17} />
-              </span>
-              <div>
-                <h3>{t("config.sections.touchpadMouse")}</h3>
-                <p>{t("config.sections.touchpadMouseDescription")}</p>
-              </div>
-            </div>
-            <div className="control-stack compact-stack">
-              <TouchpadMouseModeControl
-                label={t("config.touchpadMouse")}
-                value={bridge.draft.touchpadMouse}
-                helpContent={t("config.help.touchpadMouse")}
-                disabled={controlsDisabled}
-                onChange={(value) => bridge.setDraftField("touchpadMouse", value)}
-              />
-              <IntegerControl
-                label={t("config.touchpadMouseSpeed")}
-                value={bridge.draft.touchpadMouseSpeed}
-                min={TOUCHPAD_MOUSE_SPEED_MIN}
-                max={TOUCHPAD_MOUSE_SPEED_MAX}
-                helpContent={t("config.help.touchpadMouseSpeed")}
-                issue={fieldIssue(bridge.issues, "touchpadMouseSpeed")}
-                disabled={touchpadMouseDisabled}
-                onChange={(value) => bridge.setDraftField("touchpadMouseSpeed", value)}
-              />
-              <IntegerControl
-                label={t("config.touchpadMouseAccel")}
-                value={bridge.draft.touchpadMouseAccel}
-                min={0}
-                max={TOUCHPAD_MOUSE_ACCEL_MAX}
-                helpContent={t("config.help.touchpadMouseAccel")}
-                issue={fieldIssue(bridge.issues, "touchpadMouseAccel")}
-                disabled={touchpadMouseDisabled}
-                onChange={(value) => bridge.setDraftField("touchpadMouseAccel", value)}
-              />
-              <IntegerControl
-                label={t("config.touchpadMouseScrollSpeed")}
-                value={bridge.draft.touchpadMouseScrollSpeed}
-                min={TOUCHPAD_MOUSE_SPEED_MIN}
-                max={TOUCHPAD_MOUSE_SPEED_MAX}
-                helpContent={t("config.help.touchpadMouseScrollSpeed")}
-                issue={fieldIssue(bridge.issues, "touchpadMouseScrollSpeed")}
-                disabled={touchpadMouseDisabled}
-                onChange={(value) => bridge.setDraftField("touchpadMouseScrollSpeed", value)}
-              />
-              <ToggleControl
-                label={t("config.touchpadMouseScrollInvert")}
-                value={bridge.draft.touchpadMouseScrollInvert}
-                helpContent={t("config.help.touchpadMouseScrollInvert")}
-                disabled={touchpadMouseDisabled}
-                onChange={(value) => bridge.setDraftField("touchpadMouseScrollInvert", value)}
-              />
-              <ToggleControl
-                label={t("config.touchpadMouseTap")}
-                value={bridge.draft.touchpadMouseTap}
-                helpContent={t("config.help.touchpadMouseTap")}
-                disabled={touchpadMouseDisabled}
-                onChange={(value) => bridge.setDraftField("touchpadMouseTap", value)}
-              />
-              <ul className="touchpad-gestures" aria-label={t("config.touchpadMouse")}>
-                {TOUCHPAD_GESTURES.map((gesture) => (
-                  <li key={gesture}>{t(`config.touchpadMouseGestures.${gesture}`)}</li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        </div>
-      </CardContent>
-    </Card>
+    <section className="config-section">
+      <div className="config-section-header">
+        <h3>
+          <span className="config-section-icon" aria-hidden="true">
+            <Icon size={18} />
+          </span>
+          {title}
+        </h3>
+        {description && <p className="config-section-desc">{description}</p>}
+      </div>
+      <div className="config-section-body">{children}</div>
+    </section>
   );
+}
+
+export function ConfigPanel({ bridge, group }: ConfigPanelProps) {
+  const { t } = useTranslation();
+  const { draft, isConnected, issues, setDraftField } = bridge;
+
+  function control<Key extends keyof ConfigBody>(field: Key, disabled = !isConnected) {
+    return {
+      label: t(`config.${field}`),
+      value: draft[field],
+      helpContent: t(`config.help.${field}`),
+      issue: fieldIssue(issues, field),
+      disabled,
+      onChange: (value: ConfigBody[Key]) => setDraftField(field, value),
+    };
+  }
+
+  if (group === "controller") {
+    return (
+      <div className="config-sections">
+        <Section icon={Gauge} title={t("config.sections.feedback")}>
+          <NumberControl {...control("hapticsGain")} min={1} max={2} step={0.05} />
+          <NumberControl {...control("triggerReduce")} min={0} max={10} />
+        </Section>
+        <Section
+          icon={Palette}
+          title={t("config.sections.lightbar")}
+          description={t("config.sections.lightbarDescription")}
+        >
+          <LightbarColorControl value={draft.lightbarColor} disabled={!isConnected}
+            onChange={(value) => setDraftField("lightbarColor", value)} />
+          <ToggleControl {...control("resetLightOnExit")} />
+          <ToggleControl {...control("lockLight")} />
+          <ToggleControl {...control("playerLightBattery")} helpContent={<PlayerLightBatteryHelp />} />
+        </Section>
+      </div>
+    );
+  }
+
+  if (group === "audio") {
+    const deviceNames = ["auto", "builtin", "headphone", "disabled"] as const;
+    const audioOptions = AUDIO_DEVICE_SELECT_OPTIONS.map(({ value }) =>
+      [value, t(`config.audioDeviceSelectOptions.${deviceNames[value]}`)] as const);
+    return (
+      <div className="config-sections">
+        <Section icon={Headphones} title={t("config.sections.devices")}>
+          <SelectControl {...control("speakerSelect")} options={audioOptions} />
+          <SelectControl {...control("micSelect")} options={audioOptions} />
+          <NumberControl {...control("speakerGain")} min={0} max={7} />
+          <SelectControl {...control("lockVolume")} options={[
+            [0, t("config.lockVolumeOptions.off")],
+            [1, t("config.lockVolumeOptions.gameSoftware")],
+            [2, t("config.lockVolumeOptions.uac")],
+          ]} />
+        </Section>
+        <Section icon={Gauge} title={t("config.sections.performance")}>
+          <NumberControl {...control("audioBufferLength")} min={16} max={128} />
+          <ToggleControl label={t("config.packetMode")} value={draft.packetMode === 1}
+            helpContent={t("config.help.packetMode")} disabled={!isConnected}
+            onChange={(value) => setDraftField("packetMode", value ? 1 : 0)} />
+          {shouldSuggestSinglePacket(draft) && (
+            <div className="config-inline-hint" role="status">
+              <AlertTriangle size={18} aria-hidden="true" />
+              <span>{t("config.singlePacketHint")}</span>
+              <Button
+                type="button"
+                variant="outlined"
+                size="small"
+                color="inherit"
+                disabled={!isConnected}
+                onClick={() => setDraftField("packetMode", 1)}
+              >
+                {t("config.enableSinglePacket")}
+              </Button>
+            </div>
+          )}
+        </Section>
+      </div>
+    );
+  }
+
+  if (group === "touchpad") {
+    const mouseDisabled = !isConnected || draft.touchpadMouse === 0;
+    return (
+      <div className="config-sections">
+        <Section
+          icon={MousePointer2}
+          title={t("config.sections.touchpadMouse")}
+          description={t("config.sections.touchpadMouseDescription")}
+        >
+          <SelectControl {...control("touchpadMouse")} options={[
+            [0, t("config.touchpadMouseOptions.off")],
+            [1, t("config.touchpadMouseOptions.shared")],
+            [2, t("config.touchpadMouseOptions.exclusive")],
+          ]} />
+          <NumberControl {...control("touchpadMouseSpeed", mouseDisabled)}
+            min={TOUCHPAD_MOUSE_SPEED_MIN} max={TOUCHPAD_MOUSE_SPEED_MAX} />
+          <NumberControl {...control("touchpadMouseAccel", mouseDisabled)} min={0} max={TOUCHPAD_MOUSE_ACCEL_MAX} />
+        </Section>
+        <Section icon={Touchpad} title={t("config.sections.gestures")}>
+          <NumberControl {...control("touchpadMouseScrollSpeed", mouseDisabled)}
+            min={TOUCHPAD_MOUSE_SPEED_MIN} max={TOUCHPAD_MOUSE_SPEED_MAX} />
+          <ToggleControl {...control("touchpadMouseScrollInvert", mouseDisabled)} />
+          <ToggleControl {...control("touchpadMouseTap", mouseDisabled)} />
+          <ul className="touchpad-gestures">
+            {TOUCHPAD_GESTURES.map((gesture) => <li key={gesture}>{t(`config.touchpadMouseGestures.${gesture}`)}</li>)}
+          </ul>
+        </Section>
+      </div>
+    );
+  }
+
+  if (group === "system") {
+    return (
+      <div className="config-sections config-sections-three">
+        <Section icon={Usb} title={t("config.sections.compatibility")}>
+          <ControllerModeControl {...control("controllerMode")} />
+          <PollingRateControl {...control("pollingRateMode")} />
+          <ToggleControl {...control("enableUsbSn")} />
+          <ToggleControl {...control("enableKeyboard")} />
+        </Section>
+        <Section icon={Zap} title={t("config.sections.power")}>
+          <NumberControl {...control("inactiveTime")} min={0} max={60}
+            label={`${t("config.inactiveTime")} (${t("config.inactiveTimeUnit")})`} />
+          <ToggleControl {...control("disconnectOnDock")} />
+          <ToggleControl {...control("sleepOnDock")} />
+          <ToggleControl {...control("enableWake")} />
+        </Section>
+        <Section
+          icon={Cpu}
+          title={t("config.sections.integration")}
+          description={t("config.sections.integrationDescription")}
+        >
+          <ToggleControl {...control("disablePicoLed")} />
+          <SelectControl {...control("statusGpioPin")} options={[
+            [STATUS_GPIO_DISABLED, t("config.statusGpioPinOptions.disabled")],
+            ...PICO2_W_STATUS_GPIO_PINS.map((pin) => [pin, `GPIO ${pin}`] as const),
+          ]} />
+          <SelectControl {...control("statusGpioMode", !isConnected || draft.statusGpioPin === STATUS_GPIO_DISABLED)}
+            options={[
+              [0, t("config.statusGpioModeOptions.connected")],
+              [1, t("config.statusGpioModeOptions.pulse")],
+            ]} />
+        </Section>
+      </div>
+    );
+  }
 }

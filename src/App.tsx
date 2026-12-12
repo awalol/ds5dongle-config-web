@@ -1,25 +1,32 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import toast, { Toaster } from "react-hot-toast";
-import { Gamepad2, Keyboard, SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { ThemeProvider } from "@mui/material/styles";
+import CssBaseline from "@mui/material/CssBaseline";
+import Paper from "@mui/material/Paper";
+import LinearProgress from "@mui/material/LinearProgress";
+import { themes } from "./theme";
 import { ActionsPanel } from "./components/ActionsPanel";
 import { AppFooter } from "./components/AppFooter";
 import { AppHeader } from "./components/AppHeader";
+import { AppNavigation } from "./components/AppNavigation";
 import { ConfigPanel } from "./components/ConfigPanel";
 import { DeviceStrip } from "./components/DeviceStrip";
 import { NoticeList } from "./components/NoticeList";
-import { RemapPage } from "./components/remap/RemapPage";
-import { ShortcutsPage } from "./components/shortcuts/ShortcutsPage";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
 import { useDs5Bridge } from "./hooks/useDs5Bridge";
 import { useTheme } from "./hooks/useTheme";
+import { getRoute } from "./navigation";
+
+const RemapPage = lazy(() => import("./components/remap/RemapPage").then(({ RemapPage }) => ({ default: RemapPage })));
+const ShortcutsPage = lazy(() => import("./components/shortcuts/ShortcutsPage").then(({ ShortcutsPage }) => ({ default: ShortcutsPage })));
 
 export default function App() {
   const { t } = useTranslation();
   const bridge = useDs5Bridge();
   const theme = useTheme();
   const isBusy = bridge.operation !== null;
-  const [activePage, setActivePage] = useState<AppPage>(pageFromHash);
+  const [route, setRoute] = useState(() => window.location.hash);
+  const { page: activePage, group } = getRoute(route);
 
   useEffect(() => {
     if (!bridge.error) {
@@ -31,25 +38,17 @@ export default function App() {
   }, [bridge.error, bridge.clearError]);
 
   useEffect(() => {
-    const handleNavigation = () => setActivePage(pageFromHash());
-    window.addEventListener("hashchange", handleNavigation);
-    window.addEventListener("popstate", handleNavigation);
-    return () => {
-      window.removeEventListener("hashchange", handleNavigation);
-      window.removeEventListener("popstate", handleNavigation);
+    const handleNavigation = () => {
+      setRoute(window.location.hash);
+      window.scrollTo(0, 0);
     };
+    window.addEventListener("hashchange", handleNavigation);
+    return () => window.removeEventListener("hashchange", handleNavigation);
   }, []);
 
-  const handlePageChange = (page: string) => {
-    const nextPage = isAppPage(page) ? page : "config";
-    setActivePage(nextPage);
-    if (window.location.hash !== `#${nextPage}`) {
-      window.history.pushState(null, "", `#${nextPage}`);
-    }
-  };
-
   return (
-    <>
+    <ThemeProvider theme={themes[theme.resolvedTheme]}>
+      <CssBaseline />
       <Toaster
         position="top-right"
         toastOptions={{
@@ -70,18 +69,15 @@ export default function App() {
           },
         }}
       />
-      <main className="app-shell">
-        <Tabs value={activePage} onValueChange={handlePageChange} className="app-layout">
-          <AppHeader
-            isConnected={bridge.isConnected}
-            statusText={bridge.statusText}
-            theme={theme.theme}
-            onThemeChange={theme.setTheme}
-          />
+      <div className="app-shell">
+        <AppHeader theme={theme.theme} onThemeChange={theme.setTheme} />
+        <AppNavigation page={activePage} group={group} />
+        <main className="app-layout">
           <NoticeList supported={bridge.supported} />
           <DeviceStrip
             authorizedDevices={bridge.authorizedDevices}
-            client={bridge.client}
+            connected={bridge.isConnected}
+            statusText={bridge.statusText}
             deviceLabel={bridge.deviceLabel}
             firmwareVersion={bridge.firmwareVersion}
             signalStrengthRssi={bridge.signalStrengthRssi}
@@ -90,52 +86,22 @@ export default function App() {
             supported={bridge.supported}
             onConnect={bridge.connect}
             onConnectAuthorized={bridge.connectAuthorized}
-          >
-            <nav className="app-page-nav" aria-label="Configuration pages">
-              <TabsList className="app-page-tabs">
-                <TabsTrigger value="config">
-                  <SlidersHorizontal aria-hidden="true" />
-                  <span>{t("nav.config")}</span>
-                </TabsTrigger>
-                <TabsTrigger value="remap">
-                  <Gamepad2 aria-hidden="true" />
-                  <span>{t("nav.remap")}</span>
-                </TabsTrigger>
-                <TabsTrigger value="shortcuts">
-                  <Keyboard aria-hidden="true" />
-                  <span>{t("nav.shortcuts")}</span>
-                </TabsTrigger>
-              </TabsList>
-            </nav>
-          </DeviceStrip>
-
-          <TabsContent value="config">
-            <div className="content-grid">
-              <ConfigPanel bridge={bridge} />
-              <ActionsPanel bridge={bridge} isBusy={isBusy} />
-            </div>
-          </TabsContent>
-          <TabsContent value="remap">
-            <RemapPage bridge={bridge} />
-          </TabsContent>
-          <TabsContent value="shortcuts">
-            <ShortcutsPage bridge={bridge} />
-          </TabsContent>
-
+            onReconnect={bridge.reconnectUsb}
+            needsReconnect={bridge.needsUsbReconnect}
+          />
+          {activePage === "config" && (
+            <Paper component="section" className="feature-page">
+              <ActionsPanel bridge={bridge} isBusy={isBusy} group={group} />
+              <ConfigPanel bridge={bridge} group={group} />
+            </Paper>
+          )}
+          <Suspense fallback={<LinearProgress aria-label={t(`nav.${activePage}`)} />}>
+            {activePage === "remap" && <RemapPage bridge={bridge} />}
+            {activePage === "shortcuts" && <ShortcutsPage bridge={bridge} />}
+          </Suspense>
           <AppFooter />
-        </Tabs>
-      </main>
-    </>
+        </main>
+      </div>
+    </ThemeProvider>
   );
-}
-
-type AppPage = "config" | "remap" | "shortcuts";
-
-function pageFromHash(): AppPage {
-  const page = window.location.hash.replace(/^#/, "");
-  return isAppPage(page) ? page : "config";
-}
-
-function isAppPage(page: string): page is AppPage {
-  return page === "config" || page === "remap" || page === "shortcuts";
 }

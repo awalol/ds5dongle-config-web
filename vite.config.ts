@@ -1,13 +1,11 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "path";
 
 export default defineConfig({
   plugins: [
     react(),
-    tailwindcss(),
     VitePWA({
       registerType: "prompt",
       includeAssets: ["pwa-icon.svg", "pwa-192x192.png", "pwa-512x512.png"],
@@ -16,7 +14,7 @@ export default defineConfig({
         short_name: "DS5 Config",
         description: "DS5 Bridge HID device configuration tool with offline access.",
         theme_color: "#111827",
-        background_color: "#f5f7fa",
+        background_color: "#f1f4f9",
         display: "standalone",
         start_url: ".",
         scope: ".",

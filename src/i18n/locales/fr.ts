@@ -4,9 +4,14 @@ export const fr = {
     title: "Configuration DS5 Bridge",
   },
   nav: {
-    config: "Général",
+    config: "Réglages",
     remap: "Remappage",
     shortcuts: "Raccourcis",
+    sections: {
+      controller: "Manette",
+      controls: "Commandes",
+      adapter: "Adaptateur",
+    },
   },
   common: {
     read: "Lire",
@@ -105,6 +110,7 @@ export const fr = {
       "Outil de configuration web pour transformer un Raspberry Pi Pico2W en adaptateur sans fil pour manette DualSense (DS5).",
   },
   device: {
+    disconnected: "Aucun appareil connecté",
     label: "Appareil",
     firmwareVersion: "Firmware",
     firmwareUnknown: "Inconnu",
@@ -122,21 +128,24 @@ export const fr = {
   },
   config: {
     title: "Configuration",
+    groups: { controller: "Haptique & Éclairage", audio: "Audio", touchpad: "Souris tactile", system: "USB & Système" },
+    groupDescriptions: {
+      controller: "Réglez le retour haptique, les gâchettes adaptatives, la barre lumineuse et les voyants.",
+      audio: "Configurez le routage haut-parleur/micro, le verrouillage du volume et le tampon Bluetooth.",
+      touchpad: "Utilisez le pavé tactile comme souris de bureau avec vitesse, accélération et gestes.",
+      system: "Gérez l'identité USB, la fréquence d'interrogation, l'alimentation sur dock et le GPIO Pico.",
+    },
     sections: {
-      feedback: "Retour et sortie",
-      feedbackDescription:
-        "Ajuster les vibrations, le niveau du haut-parleur, le niveau du casque, le gain du haut-parleur, les gâchettes et le tampon audio, et choisir les changements de volume à ignorer.",
-      power: "Alimentation et voyants",
-      powerDescription:
-        "Contrôler la déconnexion après inactivité, la déconnexion sur dock, la LED Pico, le micro et le haut-parleur de la manette, ainsi que le réveil USB.",
-      performance: "Performances",
-      performanceDescription: "Choisir la cadence d'envoi des rapports HID et le mode de paquet audio.",
-      compatibility: "Compatibilité",
-      compatibilityDescription: "Changer le mode d'identification de la manette.",
-      integration: "Intégration GPIO",
+      feedback: "Haptique et gâchettes",
+      devices: "Entrée et sortie",
+      gestures: "Défilement et gestes",
+      power: "Alimentation et dock",
+      performance: "Tampon et transmission",
+      compatibility: "USB et protocole",
+      integration: "Carte et GPIO",
       lightbar: "Éclairage de la manette",
       lightbarDescription: "Couleur de la barre, éclairage à la fermeture du jeu et voyants de joueur.",
-      integrationDescription: "Piloter un voyant d'état externe ou une impulsion de connexion via un GPIO sûr.",
+      integrationDescription: "Contrôlez la LED Pico intégrée et la sortie GPIO d'état externe.",
       touchpadMouse: "Pavé tactile en souris",
       touchpadMouseDescription: "Utilisez le pavé tactile comme souris pour naviguer sur le bureau. PS + clic du pavé l'active ou la désactive.",
     },
@@ -249,8 +258,8 @@ export const fr = {
         "1000 Hz fixe un intervalle USB de 1 ms. Le mode temps réel transmet chaque rapport dès sa réception et peut provoquer des saccades du gyroscope. 500 Hz est recommandé.",
       packetMode:
         "Envoie une seule trame audio par paquet Bluetooth au lieu de deux. Recommandé lorsque la longueur du tampon audio est inférieure à 32.",
-      controllerMode: "TODO : ajouter ici la description du mode de manette.",
-      enableUsbSn: "TODO : ajouter ici la description du numéro de série USB.",
+      controllerMode: "Choisissez le modèle présenté à l’hôte : DualSense (DS5), DualSense Edge (DSE) ou détection automatique.",
+      enableUsbSn: "Transmettre un numéro de série USB pour distinguer les adaptateurs du même modèle.",
       enableKeyboard:
         "Expose les interfaces USB clavier et contrôle multimédia utilisées par les raccourcis. Reconnectez l'USB après modification.",
       touchpadMouse: "Un doigt déplace le curseur, deux doigts font défiler, un clic ou un toucher fait un clic gauche (à deux doigts : clic droit). PS + clic du pavé désactive puis réactive la souris.\nSouris + manette : les jeux reçoivent toujours le pavé tactile.\nSouris uniquement : tant que la souris est active, les jeux voient un pavé inactif.\nReconnectez l'USB après l'avoir activé ou désactivé.",
@@ -303,7 +312,7 @@ export const fr = {
     title: "Raccourcis de la manette",
     description: "Transformez un appui ou une combinaison en action clavier, multimédia ou firmware.",
     keyboardWarning:
-      "La sortie clavier est désactivée. Activez l'interface clavier dans Général puis reconnectez l'USB.",
+      "La sortie clavier est désactivée. Activez l'interface clavier dans USB & Système puis reconnectez l'USB.",
     slotsTitle: "Emplacements de raccourci",
     slotsHint: "Jusqu'à neuf actions peuvent être enregistrées sur l'appareil.",
     slotLabel: "Emplacement {{slot}}",

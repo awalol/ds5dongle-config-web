@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { ArrowRight, Crosshair, Gamepad2, RefreshCw, RotateCcw, Save, Touchpad } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import Button from "@mui/material/Button";
+import ButtonBase from "@mui/material/ButtonBase";
+import MenuItem from "@mui/material/MenuItem";
+import Paper from "@mui/material/Paper";
+import Select from "@mui/material/Select";
+import ToggleButton from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import { DualSenseArtwork } from "@/components/remap/DualSenseArtwork";
 import type { UseDs5BridgeResult } from "@/hooks/useDs5Bridge";
 import type { ControllerModel } from "@/protocol/ds5BridgeHid";
@@ -72,6 +76,8 @@ function dpadHotspots(x: number, y: number, span: number, arm: number): Controll
   }));
 }
 
+const TOUCHPAD_SOURCE = 21;
+
 const DUALSENSE_HOTSPOTS: readonly ControllerHotspot[] = [
   ...dpadHotspots(16, 40.1, 20.8, 35),
   { source: 8, x: 77.4, y: 40.1 },
@@ -87,7 +93,7 @@ const DUALSENSE_HOTSPOTS: readonly ControllerHotspot[] = [
   { source: 18, x: 31.5, y: 59.2, shape: "wide" },
   { source: 19, x: 68.3, y: 59.2, shape: "wide" },
   { source: 20, x: 50, y: 58, shape: "ps" },
-  { source: 21, x: 50, y: 30, shape: "touchpad" },
+  { source: TOUCHPAD_SOURCE, x: 50, y: 30, shape: "touchpad" },
   { source: 22, x: 50, y: 66.2, shape: "mute" },
 ];
 
@@ -106,7 +112,7 @@ const DUALSENSE_EDGE_HOTSPOTS: readonly ControllerHotspot[] = [
   { source: 18, x: 35.6, y: 56.1, shape: "wide" },
   { source: 19, x: 64.4, y: 56.1, shape: "wide" },
   { source: 20, x: 50, y: 55.5, shape: "ps" },
-  { source: 21, x: 50, y: 32.5, shape: "touchpad" },
+  { source: TOUCHPAD_SOURCE, x: 50, y: 32.5, shape: "touchpad" },
   { source: 22, x: 50, y: 62.2, shape: "mute" },
   { source: 23, x: 35.6, y: 70.6, shape: "wide" },
   { source: 24, x: 64.4, y: 70.6, shape: "wide" },
@@ -125,6 +131,8 @@ export function RemapPage({ bridge }: RemapPageProps) {
   const visibleSourceCount = isDualSenseEdge ? BUTTON_SOURCE_COUNT : DUALSENSE_BUTTON_SOURCE_COUNT;
   const supportsZones = bridge.buttonRemap.length === REMAP_SLOT_COUNT;
   const isZone = selectedSource >= BUTTON_REMAP_COUNT;
+  const selectedHotspot = isZone ? TOUCHPAD_SOURCE : selectedSource;
+  const isTouchpadSelected = selectedHotspot === TOUCHPAD_SOURCE;
   const zoneIndex = isZone ? (selectedSource - BUTTON_REMAP_COUNT) % TOUCHPAD_ZONES.length : 0;
   const eventIndex = isZone ? Math.floor((selectedSource - BUTTON_REMAP_COUNT) / TOUCHPAD_ZONES.length) : 0;
   const defaultTarget = DEFAULT_BUTTON_REMAP[selectedSource];
@@ -207,7 +215,7 @@ export function RemapPage({ bridge }: RemapPageProps) {
   };
 
   return (
-    <Card className="panel feature-page remap-page">
+    <Paper component="section" className="feature-page remap-page">
       <div className="feature-page-header">
         <div className="feature-page-title">
           <span className="feature-page-icon" aria-hidden="true">
@@ -221,7 +229,7 @@ export function RemapPage({ bridge }: RemapPageProps) {
         <div className="feature-page-actions">
           <Button
             type="button"
-            variant="outline"
+            variant="outlined"
             onClick={bridge.readButtonSettings}
             disabled={!bridge.client || isBusy}
           >
@@ -230,7 +238,7 @@ export function RemapPage({ bridge }: RemapPageProps) {
           </Button>
           <Button
             type="button"
-            variant="ghost"
+            variant="text"
             onClick={bridge.resetButtonRemap}
             disabled={!canEdit || changedMappings.length === 0}
           >
@@ -248,7 +256,7 @@ export function RemapPage({ bridge }: RemapPageProps) {
         </div>
       </div>
 
-      <CardContent className="feature-page-content p-0">
+      <div className="feature-page-content">
         <div className="remap-workspace">
           <section className="controller-card" aria-labelledby="controller-visual-title">
             <div className="controller-card-heading">
@@ -263,17 +271,18 @@ export function RemapPage({ bridge }: RemapPageProps) {
                 </p>
               </div>
               <div className="controller-card-tools">
-                <Tabs
-                  className="controller-model-switch"
+                <ToggleButtonGroup
+                  exclusive
+                  size="small"
+                  className="controller-model-tabs"
+                  aria-label={t("remap.controllerModel")}
                   value={controllerModel}
-                  onValueChange={(value) => setControllerModel(value as ControllerModel)}
+                  onChange={(_, value) => value && setControllerModel(value)}
                 >
-                  <TabsList className="controller-model-tabs" aria-label={t("remap.controllerModel")}>
-                    <TabsTrigger value="dualsense">DualSense</TabsTrigger>
-                    <TabsTrigger value="dualsense-edge">DualSense Edge</TabsTrigger>
-                  </TabsList>
-                </Tabs>
-                <span className="mapping-count">
+                  <ToggleButton value="dualsense">DualSense</ToggleButton>
+                  <ToggleButton value="dualsense-edge">DualSense Edge</ToggleButton>
+                </ToggleButtonGroup>
+                <span className={`mapping-count${changedMappings.length > 0 ? " has-changes" : ""}`}>
                   {t("remap.changedCount", { count: changedMappings.length })}
                 </span>
               </div>
@@ -284,14 +293,14 @@ export function RemapPage({ bridge }: RemapPageProps) {
             >
               <DualSenseArtwork
                 model={controllerModel}
-                selectedSource={isZone ? 21 : selectedSource}
+                selectedSource={selectedHotspot}
                 highlightedSource={highlightedSource}
                 targetSource={isPickingTarget ? selectedTarget : null}
               />
               {controllerHotspots.map(({ source, x, y, compact, shape, direction, span, arm }) => {
                 const changed = bridge.buttonRemap[source] !== source ||
-                  (source === 21 && changedMappings.some((mapping) => mapping.source >= BUTTON_REMAP_COUNT));
-                const isEdgeTouchpad = isDualSenseEdge && source === 21;
+                  (source === TOUCHPAD_SOURCE && changedMappings.some((mapping) => mapping.source >= BUTTON_REMAP_COUNT));
+                const isEdgeTouchpad = isDualSenseEdge && source === TOUCHPAD_SOURCE;
                 const hasHitArea = isEdgeTouchpad || shape === "dpad";
                 return (
                   <button
@@ -313,7 +322,7 @@ export function RemapPage({ bridge }: RemapPageProps) {
                       { button: buttonLabel(source) },
                     )}
                     aria-pressed={
-                      isPickingTarget ? selectedTarget === source : selectedSource === source
+                      isPickingTarget ? selectedTarget === source : selectedHotspot === source
                     }
                     title={buttonLabel(source)}
                     onClick={() => handleHotspotClick(source)}
@@ -345,123 +354,148 @@ export function RemapPage({ bridge }: RemapPageProps) {
             className="remap-editor"
             aria-label={`${t("remap.sourceButton")}: ${buttonLabel(selectedSource)}`}
           >
-            {supportsZones ? (
+            {isTouchpadSelected && supportsZones ? (
               <section className="touchpad-remap" aria-label={t("remap.zones")}>
                 <div className="touchpad-remap-heading">
-                  <h3><Touchpad size={16} />{t("remap.zones")}</h3>
-                  <Tabs
+                  <h3><Touchpad size={17} aria-hidden="true" />{t("remap.zones")}</h3>
+                  <ToggleButtonGroup
+                    exclusive
+                    size="small"
+                    className="controller-model-tabs"
+                    aria-label={t("remap.zones")}
                     value={TOUCHPAD_EVENTS[eventIndex]}
-                    onValueChange={(value) => {
+                    onChange={(_, value) => {
+                      if (value === null) return;
                       const index = TOUCHPAD_EVENTS.findIndex((event) => event === value);
                       selectSource(BUTTON_REMAP_COUNT + index * TOUCHPAD_ZONES.length + zoneIndex);
                     }}
                   >
-                    <TabsList className="controller-model-tabs" aria-label={t("remap.zones")}>
-                      {TOUCHPAD_EVENTS.map((event) => (
-                        <TabsTrigger key={event} value={event}>{t(`remap.${event}`)}</TabsTrigger>
-                      ))}
-                    </TabsList>
-                  </Tabs>
+                    {TOUCHPAD_EVENTS.map((event) => (
+                      <ToggleButton key={event} value={event}>{t(`remap.${event}`)}</ToggleButton>
+                    ))}
+                  </ToggleButtonGroup>
                 </div>
                 <div className="choice-grid touchpad-zone-grid">
                   {TOUCHPAD_ZONES.map((zone, index) => {
                     const source = BUTTON_REMAP_COUNT + eventIndex * TOUCHPAD_ZONES.length + index;
                     const target = bridge.buttonRemap[source];
-                    const label = target === BUTTON_DISABLE_ID ? t("remap.unassigned") : buttonLabel(target);
+                    const assigned = target !== BUTTON_DISABLE_ID;
+                    const label = assigned ? buttonLabel(target) : t("remap.unassigned");
                     return (
-                      <button
-                        type="button"
+                      <ButtonBase
                         key={source}
+                        className={`touchpad-zone-card${assigned ? " assigned" : ""}`}
                         aria-label={`${buttonLabel(source)}: ${label}`}
                         aria-pressed={selectedSource === source}
                         onClick={() => selectSource(source)}
                       >
-                        <span>{t(`remap.${zone}`)}</span>
-                        <strong>{target === BUTTON_DISABLE_ID ? "–" : label}</strong>
-                      </button>
+                        <span className="touchpad-zone-name">{t(`remap.${zone}`)}</span>
+                        <strong className="touchpad-zone-target">{assigned ? label : "–"}</strong>
+                      </ButtonBase>
                     );
                   })}
                 </div>
               </section>
-            ) : (
+            ) : null}
+            {isTouchpadSelected && !supportsZones ? (
               <p className="empty-copy">{t("remap.zonesUnavailable")}</p>
-            )}
-            <div className="mapping-flow" aria-label={t("remap.mappingPreview")}>
-              <strong>{buttonLabel(selectedSource)}</strong>
-              <ArrowRight size={18} aria-hidden="true" />
-              <strong>{targetLabel(selectedTarget)}</strong>
+            ) : null}
+            <div
+              className={`mapping-flow${selectedTarget !== defaultTarget ? " modified" : ""}`}
+              aria-label={t("remap.mappingPreview")}
+            >
+              <div className="mapping-flow-node">
+                <span className="mapping-flow-caption">{t("remap.sourceButton")}</span>
+                <strong>{buttonLabel(selectedSource)}</strong>
+              </div>
+              <span className="mapping-flow-arrow" aria-hidden="true">
+                <ArrowRight size={16} />
+              </span>
+              <div className="mapping-flow-node target">
+                <span className="mapping-flow-caption">{t("remap.targetButton")}</span>
+                <strong>{targetLabel(selectedTarget)}</strong>
+              </div>
             </div>
 
-            <label className="field-label" htmlFor="remap-target">
-              {t("remap.targetButton")}
-            </label>
-            <div className="remap-target-field">
-              <div className="select-shell">
-                <select
-                  id="remap-target"
-                  value={selectedTarget}
+            <div className="remap-editor-card">
+              <label className="field-label" htmlFor="remap-target">
+                {t("remap.targetButton")}
+              </label>
+              <div className="remap-target-field">
+                <div className="select-shell">
+                  <Select
+                    fullWidth
+                    size="small"
+                    inputProps={{ id: "remap-target", "aria-label": t("remap.targetButton") }}
+                    value={selectedTarget}
+                    disabled={!canEdit}
+                    onChange={(event) =>
+                      bridge.setButtonRemap(selectedSource, Number(event.target.value))
+                    }
+                  >
+                    {targetButtons.map((target) => (
+                      <MenuItem key={target} value={target}>
+                        {targetLabel(target)}{target === defaultTarget ? ` · ${t("remap.default")}` : ""}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                </div>
+                <Button
+                  type="button"
+                  variant={isPickingTarget ? "contained" : "outlined"}
+                  aria-pressed={isPickingTarget}
                   disabled={!canEdit}
-                  onChange={(event) =>
-                    bridge.setButtonRemap(selectedSource, Number(event.target.value))
-                  }
+                  onClick={() => setIsPickingTarget((current) => !current)}
                 >
-                  {targetButtons.map((target) => (
-                    <option key={target} value={target}>
-                      {targetLabel(target)}{target === defaultTarget ? ` · ${t("remap.default")}` : ""}
-                    </option>
-                  ))}
-                </select>
+                  <Crosshair size={16} />
+                  {t(isPickingTarget ? "remap.pickTargetCancel" : "remap.pickTarget")}
+                </Button>
               </div>
+              {isPickingTarget ? (
+                <p className="remap-pick-hint" role="status">
+                  {t("remap.pickTargetHint", { button: buttonLabel(selectedSource) })}
+                </p>
+              ) : null}
+
               <Button
                 type="button"
-                variant={isPickingTarget ? "default" : "outline"}
-                aria-pressed={isPickingTarget}
-                disabled={!canEdit}
-                onClick={() => setIsPickingTarget((current) => !current)}
+                variant="outlined"
+                fullWidth
+                disabled={!canEdit || selectedTarget === defaultTarget}
+                onClick={() => bridge.setButtonRemap(selectedSource, defaultTarget)}
               >
-                <Crosshair size={16} />
-                {t(isPickingTarget ? "remap.pickTargetCancel" : "remap.pickTarget")}
+                <RotateCcw size={16} />
+                {t("remap.restoreButton")}
               </Button>
             </div>
-            {isPickingTarget ? (
-              <p className="remap-pick-hint">
-                {t("remap.pickTargetHint", { button: buttonLabel(selectedSource) })}
-              </p>
-            ) : null}
-
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              disabled={!canEdit || selectedTarget === defaultTarget}
-              onClick={() => bridge.setButtonRemap(selectedSource, defaultTarget)}
-            >
-              <RotateCcw size={16} />
-              {t("remap.restoreButton")}
-            </Button>
 
             <div className="mapping-list-section">
               <div className="mapping-list-heading">
                 <h3>{t("remap.modifiedTitle")}</h3>
-                <span>{changedMappings.length}</span>
+                <span className="mapping-list-badge">{changedMappings.length}</span>
               </div>
               {changedMappings.length === 0 ? (
                 <p className="empty-copy">{t("remap.noChanges")}</p>
               ) : (
                 <div className="mapping-list">
                   {changedMappings.map(({ source, target }) => (
-                    <button key={source} type="button" onClick={() => selectSource(source)}>
-                      <span>{buttonLabel(source)}</span>
+                    <ButtonBase
+                      key={source}
+                      className="mapping-list-item"
+                      aria-current={selectedSource === source ? "true" : undefined}
+                      onClick={() => selectSource(source)}
+                    >
+                      <span className="mapping-list-source">{buttonLabel(source)}</span>
                       <ArrowRight size={14} aria-hidden="true" />
-                      <strong>{buttonLabel(target)}</strong>
-                    </button>
+                      <strong className="mapping-list-target">{buttonLabel(target)}</strong>
+                    </ButtonBase>
                   ))}
                 </div>
               )}
             </div>
           </aside>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </Paper>
   );
 }

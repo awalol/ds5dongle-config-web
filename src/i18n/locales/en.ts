@@ -4,9 +4,14 @@ export const en = {
     title: "DS5 Bridge Config",
   },
   nav: {
-    config: "General",
-    remap: "Remap",
+    config: "Settings",
+    remap: "Button Remap",
     shortcuts: "Shortcuts",
+    sections: {
+      controller: "Controller",
+      controls: "Input & Controls",
+      adapter: "Adapter",
+    },
   },
   common: {
     read: "Read",
@@ -104,6 +109,7 @@ export const en = {
     description: "Web setup driver for turning a Raspberry Pi Pico2W into a wireless adapter for the DualSense (DS5) controller.",
   },
   device: {
+    disconnected: "No device connected",
     label: "Device",
     firmwareVersion: "Firmware",
     firmwareUnknown: "Unknown",
@@ -121,21 +127,24 @@ export const en = {
   },
   config: {
     title: "Configuration",
+    groups: { controller: "Haptics & Lighting", audio: "Audio", touchpad: "Touchpad Mouse", system: "USB & System" },
+    groupDescriptions: {
+      controller: "Tune haptic feedback, adaptive trigger strength, light bar color, and battery lights.",
+      audio: "Configure speaker and microphone routing, volume lock, and Bluetooth audio buffering.",
+      touchpad: "Use the DualSense touchpad as a desktop mouse with custom pointer speed and gestures.",
+      system: "Configure USB identity, polling rate, dock power behavior, and Pico 2 W board GPIO.",
+    },
     sections: {
-      feedback: "Feedback output",
-      feedbackDescription:
-        "Tune controller haptics, speaker level, headset level, speaker gain, trigger feedback, and buffer size, and choose which volume changes to ignore.",
-      power: "Power & indicators",
-      powerDescription:
-        "Control inactive disconnect, dock disconnect, the Pico LED, the controller microphone and speaker, and USB wake.",
-      performance: "Performance",
-      performanceDescription: "Choose the HID report polling cadence and the audio packet mode.",
-      compatibility: "Compatibility",
-      compatibilityDescription: "Switch the controller identification mode.",
-      integration: "GPIO integration",
+      feedback: "Haptics & triggers",
+      devices: "Input & output",
+      gestures: "Scrolling & gestures",
+      power: "Power & dock",
+      performance: "Buffering & transmission",
+      compatibility: "USB & protocol",
+      integration: "Board & GPIO",
       lightbar: "Controller light bar",
       lightbarDescription: "Light bar color, behavior when a game exits, and player lights.",
-      integrationDescription: "Drive an external status LED or connection pulse from a board-safe GPIO.",
+      integrationDescription: "Control the onboard Pico LED and external status GPIO output.",
       touchpadMouse: "Touchpad mouse",
       touchpadMouseDescription: "Use the touchpad as a mouse to navigate the desktop. PS + touchpad click turns it on or off.",
     },
@@ -247,8 +256,8 @@ export const en = {
         "1000 Hz keeps a 1 ms USB report interval. Real-time forwards each controller report as soon as it arrives and may cause gyro jitter. 500 Hz is recommended.",
       packetMode:
         "Send one audio frame per Bluetooth packet instead of two. Recommended when the audio buffer length is below 32.",
-      controllerMode: "TODO: Fill in the controller mode description here.",
-      enableUsbSn: "TODO: Fill in the USB serial number description here.",
+      controllerMode: "Choose the controller model reported to the host: DualSense (DS5), DualSense Edge (DSE), or automatic detection.",
+      enableUsbSn: "Report a USB serial number so the host can distinguish adapters of the same model.",
       enableKeyboard:
         "Expose the USB keyboard and consumer-control interfaces used by shortcut actions. Reconnect USB after changing this setting.",
       touchpadMouse: "One finger moves the cursor, two fingers scroll, click or tap for left click (two fingers: right click). PS + touchpad click turns the mouse off and back on.\nMouse + gamepad: games still receive the touchpad.\nMouse only: while the mouse is on, games see an idle touchpad.\nReconnect USB after turning this on or off.",
@@ -300,7 +309,7 @@ export const en = {
     title: "Controller shortcuts",
     description: "Turn a tap or button chord into a keyboard, media, or firmware action.",
     keyboardWarning:
-      "Keyboard output is currently disabled. Enable the keyboard interface in General and reconnect USB before using keyboard or media actions.",
+      "Keyboard output is currently disabled. Enable the keyboard interface in USB & System and reconnect USB before using keyboard or media actions.",
     slotsTitle: "Shortcut slots",
     slotsHint: "Up to nine actions can be stored on the device.",
     slotLabel: "Slot {{slot}}",

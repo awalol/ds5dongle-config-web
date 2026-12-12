@@ -2,8 +2,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { RotateCcw, X } from "lucide-react";
 import { RgbColorPicker } from "react-colorful";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import Button from "@mui/material/Button";
+import IconButton from "@mui/material/IconButton";
 import { DEFAULT_CONFIG, type LightbarColor } from "@/protocol/config";
 
 interface LightbarColorControlProps {
@@ -17,8 +17,8 @@ const channels = ["r", "g", "b"] as const;
 function ColorSwatch({ color }: { color: LightbarColor }) {
   const hex = "#" + channels.map((key) => color[key].toString(16).padStart(2, "0")).join("").toUpperCase();
   return (
-    <span className="inline-flex items-center gap-2 font-mono text-sm">
-      <span className="h-5 w-8 rounded border border-black/15 dark:border-white/20" style={{ background: hex }} />
+    <span className="color-swatch">
+      <span style={{ background: hex }} />
       {hex}
     </span>
   );
@@ -46,8 +46,8 @@ export function LightbarColorControl({ value, disabled, onChange }: LightbarColo
       <strong>{label}</strong>
       <Button
         type="button"
-        variant="outline"
-        size="sm"
+        variant="outlined"
+        size="small"
         aria-label={label}
         aria-haspopup="dialog"
         disabled={disabled}
@@ -62,21 +62,20 @@ export function LightbarColorControl({ value, disabled, onChange }: LightbarColo
         <form method="dialog" onSubmit={() => onChange(color)}>
           <div className="help-dialog-header">
             <h2 id={titleId}>{label}</h2>
-            <button type="button" className="help-dialog-close" aria-label={t("config.help.close")}
+            <IconButton type="button" aria-label={t("config.help.close")}
               onClick={() => dialog.current?.close()}>
-              <X size={16} />
-            </button>
+              <X size={20} />
+            </IconButton>
           </div>
-          <div className="my-4 grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-4">
+          <div className="color-picker">
             <RgbColorPicker color={color} onChange={preview} />
-            <div className="grid gap-3">
+            <div className="color-channels">
               {channels.map((channel) => (
-                <label key={channel} className="flex items-center gap-2 text-sm font-medium">
+                <label key={channel}>
                   {channel.toUpperCase()}
-                  <Input
+                  <input
                     type="number"
                     inputMode="numeric"
-                    className="px-2"
                     min={0}
                     max={255}
                     required
@@ -95,13 +94,13 @@ export function LightbarColorControl({ value, disabled, onChange }: LightbarColo
               ))}
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="color-actions">
             <ColorSwatch color={color} />
-            <Button type="button" size="icon" variant="ghost" title={t("config.restoreLightbar")}
+            <IconButton type="button" title={t("config.restoreLightbar")}
               aria-label={t("config.restoreLightbar")} onClick={() => preview(DEFAULT_CONFIG.lightbarColor)}>
               <RotateCcw />
-            </Button>
-            <Button className="ml-auto" type="submit" disabled={disabled}>{t("actions.apply")}</Button>
+            </IconButton>
+            <Button type="submit" disabled={disabled}>{t("actions.apply")}</Button>
           </div>
         </form>
       </dialog>
