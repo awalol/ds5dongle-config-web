@@ -133,6 +133,8 @@ export const en = {
       compatibility: "Compatibility",
       compatibilityDescription: "Switch the controller identification mode.",
       integration: "GPIO integration",
+      lightbar: "Controller light bar",
+      lightbarDescription: "Light bar color on connection and behavior when a game exits.",
       integrationDescription: "Drive an external status LED or connection pulse from a board-safe GPIO.",
       touchpadMouse: "Touchpad mouse",
       touchpadMouseDescription: "Use the touchpad as a mouse to navigate the desktop. PS + touchpad click turns it on or off.",
@@ -147,6 +149,10 @@ export const en = {
     disconnectOnDock: "Disconnect on dock",
     sleepOnDock: "Suspend host PC on dock",
     disablePicoLed: "Disable Pico LED",
+    lightbarColor: "Light bar color",
+    restoreLightbar: "Restore default yellow",
+    resetLightOnExit: "Reset lighting when a game exits",
+    lockLight: "Lock lighting",
     micSelect: "Microphone",
     speakerSelect: "Speaker / headset",
     enableWake: "Wake host on PS press",
@@ -213,6 +219,8 @@ export const en = {
     help: {
       open: "Show details",
       close: "Close",
+      resetLightOnExit: "Reapply the selected color when the controller receives ResetLight.",
+      lockLight: "Ignore color changes from games and apps. You can still change the color here.",
       hapticsGain: "Default: 1.0",
       speakerVolume:
         "No manual adjustment is usually needed. Games normally set this to 100 after launch.\nIf you want to use it as a regular speaker, adjust it in the system sound panel.",
@@ -377,6 +385,7 @@ export const en = {
     disabled: "Disabled",
   },
   validation: {
+    lightbarColor: "R, G and B must be integers between 0 and 255",
     hapticsGain: "Haptics gain must be between 1.0 and 2.0",
     speakerVolume: "Speaker volume must be between 0 and 127",
     headsetVolume: "Headset volume must be between 0 and 127",

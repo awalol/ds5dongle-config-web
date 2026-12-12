@@ -59,3 +59,14 @@ test("renders the new dock and packet toggles", async () => {
   expect(html).toContain(t("config.disconnectOnDock"));
   expect(html).toContain(t("config.sleepOnDock"));
 });
+
+test("shows a light bar swatch, RGB fields and both light controls", async () => {
+  const { html, t } = await renderConfigPanel("zh");
+  expect(html).toContain("#FFD700");
+  expect(html).toContain("游戏退出以后重设灯光");
+  expect(t("config.help.resetLightOnExit")).toBe("在收到ResetLight以后重写灯光");
+  expect(html).toContain("锁定灯光");
+  for (const channel of ["R", "G", "B"]) {
+    expect(html).toContain(`>${channel}<input`);
+  }
+});
