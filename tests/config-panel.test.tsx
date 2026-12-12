@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { ConfigPanel } from "../src/components/ConfigPanel";
+import { PlayerLightBatteryHelp } from "../src/components/config/PlayerLightBatteryHelp";
 import { resources } from "../src/i18n/locales";
 import type { UseDs5BridgeResult } from "../src/hooks/useDs5Bridge";
 import { DEFAULT_CONFIG, type ConfigBody } from "../src/protocol/config";
@@ -60,13 +61,35 @@ test("renders the new dock and packet toggles", async () => {
   expect(html).toContain(t("config.sleepOnDock"));
 });
 
-test("shows a light bar swatch, RGB fields and both light controls", async () => {
+test("shows a light bar swatch, RGB fields and player light controls", async () => {
   const { html, t } = await renderConfigPanel("zh");
   expect(html).toContain("#FFD700");
   expect(html).toContain("游戏退出以后重设灯光");
   expect(t("config.help.resetLightOnExit")).toBe("在收到ResetLight以后重写灯光");
   expect(html).toContain("锁定灯光");
+  expect(html).toContain("用玩家指示灯显示电量");
   for (const channel of ["R", "G", "B"]) {
     expect(html).toContain(`>${channel}<input`);
   }
+});
+
+test("shows the five battery ranges with the firmware's symmetric player lights", async () => {
+  const i18n = createInstance();
+  await i18n.init({ resources, lng: "zh" });
+  const html = renderToStaticMarkup(
+    <I18nextProvider i18n={i18n}>
+      <PlayerLightBatteryHelp />
+    </I18nextProvider>,
+  );
+  const rows = [...html.matchAll(/<dt>(.*?)<\/dt><dd[^>]*>(.*?)<\/dd>/g)];
+  expect(rows.map(([, range, icons]) => {
+    const pattern = [...icons.matchAll(/<svg[^>]*>/g)].map(([svg]) => svg.includes("fill-current") ? "●" : "○");
+    return [range, pattern.join("")];
+  })).toEqual([
+    ["0–20%", "○○●○○"],
+    ["21–40%", "○●○●○"],
+    ["41–60%", "○●●●○"],
+    ["61–80%", "●●○●●"],
+    ["81–100%", "●●●●●"],
+  ]);
 });

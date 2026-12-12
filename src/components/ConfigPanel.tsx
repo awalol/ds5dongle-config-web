@@ -16,6 +16,7 @@ import { FloatControl } from "./config/FloatControl";
 import { IntegerControl } from "./config/IntegerControl";
 import { LightbarColorControl } from "./config/LightbarColorControl";
 import { LockVolumeControl } from "./config/LockVolumeControl";
+import { PlayerLightBatteryHelp } from "./config/PlayerLightBatteryHelp";
 import { PollingRateControl } from "./config/PollingRateControl";
 import { StatusGpioModeControl } from "./config/StatusGpioModeControl";
 import { StatusGpioPinControl } from "./config/StatusGpioPinControl";
@@ -197,6 +198,13 @@ export function ConfigPanel({ bridge }: ConfigPanelProps) {
                 helpContent={t("config.help.lockLight")}
                 disabled={controlsDisabled}
                 onChange={(value) => bridge.setDraftField("lockLight", value)}
+              />
+              <ToggleControl
+                label={t("config.playerLightBattery")}
+                value={bridge.draft.playerLightBattery}
+                helpContent={<PlayerLightBatteryHelp />}
+                disabled={controlsDisabled}
+                onChange={(value) => bridge.setDraftField("playerLightBattery", value)}
               />
             </div>
           </section>

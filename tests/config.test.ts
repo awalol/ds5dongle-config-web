@@ -23,12 +23,12 @@ const customized: ConfigBody = {
 };
 
 describe("config body wire layout", () => {
-  test("keeps version 5 and extends the body to 37 bytes", () => {
+  test("keeps version 5 and extends the body to 39 bytes", () => {
     const bytes = encodeConfigBody(customized);
 
     expect(CONFIG_BODY_VERSION).toBe(5);
-    expect(CONFIG_BODY_SIZE).toBe(37);
-    expect(bytes.length).toBe(37);
+    expect(CONFIG_BODY_SIZE).toBe(39);
+    expect(bytes.length).toBe(39);
     expect(bytes[0]).toBe(5);
     expect(bytes[22]).toBe(1); // packet_mode
     expect(bytes[23]).toBe(1); // disconnect_on_dock
@@ -37,7 +37,7 @@ describe("config body wire layout", () => {
 
   test("preserves the original yellow for short and zero-padded legacy reports", () => {
     const bytes = encodeConfigBody(customized);
-    expect([...bytes.slice(31)]).toEqual([255, 215, 0, 0, 0, 1]);
+    expect([...bytes.slice(31, 37)]).toEqual([255, 215, 0, 0, 0, 1]);
     const legacy = bytes.slice(0, 31);
     const padded = new Uint8Array(63);
     padded.set(legacy);
@@ -51,13 +51,27 @@ describe("config body wire layout", () => {
         for (const lockLight of [false, true]) {
           const config = { ...customized, lightbarColor, resetLightOnExit, lockLight };
           const bytes = encodeConfigBody(config);
-          expect([...bytes.slice(31)]).toEqual([
+          expect([...bytes.slice(31, 37)]).toEqual([
             lightbarColor.r, lightbarColor.g, lightbarColor.b, Number(resetLightOnExit), Number(lockLight), 1,
           ]);
           expect(decodeConfigBody(new Uint8Array([0xf7, ...bytes]))).toEqual(config);
         }
       }
     }
+  });
+
+  test("tracks the player light switch independently and requires its presence marker", () => {
+    const enabled = { ...customized, playerLightBattery: true };
+    const bytes = encodeConfigBody(enabled);
+    expect([...encodeConfigBody(customized).slice(37)]).toEqual([0, 1]);
+    expect([...bytes.slice(37)]).toEqual([1, 1]);
+    expect(configsEqual(customized, enabled)).toBe(false);
+    expect(normalizeConfig(enabled)).toEqual(enabled);
+    expect(decodeConfigBody(new Uint8Array([0xf7, ...bytes]))).toEqual(enabled);
+    expect(decodeConfigBody(bytes.slice(0, 37))).toEqual(customized);
+    expect(decodeConfigBody(bytes.slice(0, 38))).toEqual(customized);
+    bytes[38] = 0;
+    expect(decodeConfigBody(bytes)).toEqual(customized);
   });
 
   test("validates RGB and includes all light bar settings in dirty checks", () => {

@@ -1,5 +1,5 @@
 export const CONFIG_BODY_VERSION = 5;
-export const CONFIG_BODY_SIZE = 37;
+export const CONFIG_BODY_SIZE = 39;
 const MIN_CONFIG_BODY_SIZE = 24;
 export const FEATURE_REPORT_PAYLOAD_SIZE = 63;
 
@@ -70,6 +70,7 @@ export interface ConfigBody {
   lightbarColor: LightbarColor;
   resetLightOnExit: boolean;
   lockLight: boolean;
+  playerLightBattery: boolean;
 }
 
 export interface ConfigValidationIssue {
@@ -107,6 +108,7 @@ export const DEFAULT_CONFIG: ConfigBody = {
   lightbarColor: { r: 255, g: 215, b: 0 },
   resetLightOnExit: false,
   lockLight: false,
+  playerLightBattery: false,
 };
 
 export const POLLING_RATE_OPTIONS: Array<{
@@ -212,6 +214,8 @@ export function encodeConfigBody(config: ConfigBody): Uint8Array<ArrayBuffer> {
   view.setUint8(34, config.resetLightOnExit ? 1 : 0);
   view.setUint8(35, config.lockLight ? 1 : 0);
   view.setUint8(36, 1); // Distinguish explicit black from zero-padded legacy reports.
+  view.setUint8(37, config.playerLightBattery ? 1 : 0);
+  view.setUint8(38, 1);
   return bytes;
 }
 
@@ -356,6 +360,7 @@ export function normalizeConfig(config: ConfigBody): ConfigBody {
     },
     resetLightOnExit: Boolean(config.resetLightOnExit),
     lockLight: Boolean(config.lockLight),
+    playerLightBattery: Boolean(config.playerLightBattery),
   };
 }
 
@@ -412,7 +417,8 @@ export function configsEqual(left: ConfigBody | null, right: ConfigBody | null):
     left.lightbarColor.g === right.lightbarColor.g &&
     left.lightbarColor.b === right.lightbarColor.b &&
     left.resetLightOnExit === right.resetLightOnExit &&
-    left.lockLight === right.lockLight
+    left.lockLight === right.lockLight &&
+    left.playerLightBattery === right.playerLightBattery
   );
 }
 
@@ -487,6 +493,7 @@ function decodeAt(bytes: Uint8Array, offset: number): DecodedConfigCandidate | n
         : { ...DEFAULT_CONFIG.lightbarColor },
       resetLightOnExit: hasLightbar && view.getUint8(34) === 1,
       lockLight: hasLightbar && view.getUint8(35) === 1,
+      playerLightBattery: available >= 39 && view.getUint8(38) === 1 && view.getUint8(37) === 1,
     },
   };
 }

@@ -1,10 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { CircleHelp, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 interface ConfigHelpButtonProps {
   title: string;
-  content: string;
+  content: ReactNode;
 }
 
 export function ConfigHelpButton({ title, content }: ConfigHelpButtonProps) {
@@ -64,7 +64,7 @@ export function ConfigHelpButton({ title, content }: ConfigHelpButtonProps) {
                 <X size={16} aria-hidden="true" />
               </button>
             </div>
-            <p>{content}</p>
+            {typeof content === "string" ? <p>{content}</p> : content}
           </div>
         </div>
       )}

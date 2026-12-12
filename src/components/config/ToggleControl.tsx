@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Switch } from "@/components/ui/switch";
 import { ConfigHelpButton } from "./ConfigHelpButton";
@@ -5,7 +6,7 @@ import { ConfigHelpButton } from "./ConfigHelpButton";
 interface ToggleControlProps {
   label: string;
   value: boolean;
-  helpContent?: string;
+  helpContent?: ReactNode;
   disabled?: boolean;
   onChange: (value: boolean) => void;
 }
@@ -20,6 +21,7 @@ export function ToggleControl({ label, value, helpContent, disabled = false, onC
         {helpContent && <ConfigHelpButton title={label} content={helpContent} />}
       </span>
       <Switch
+        aria-label={label}
         checked={value}
         onCheckedChange={onChange}
         disabled={disabled}
