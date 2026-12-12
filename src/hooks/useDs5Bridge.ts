@@ -29,7 +29,12 @@ import {
   webHidAvailable,
 } from "../protocol/ds5BridgeHid";
 import type { AudioActivityState, ControllerModel } from "../protocol/ds5BridgeHid";
-import { decodePressedButtons, resolvePhysicalButton } from "../protocol/controllerState";
+import {
+  decodePressedButtons,
+  observeBatteryState,
+  resolvePhysicalButton,
+  type ControllerBatteryState,
+} from "../protocol/controllerState";
 
 type Operation =
   | "connecting"
@@ -59,6 +64,7 @@ export interface UseDs5BridgeResult {
   controllerModel: ControllerModel | null;
   deviceLabel: string;
   firmwareVersion: string | null;
+  battery: ControllerBatteryState | null;
   signalStrengthRssi: number | null;
   audioActivity: AudioActivityState | null;
   authorizedDevices: HIDDevice[];
@@ -104,6 +110,7 @@ export function useDs5Bridge(): UseDs5BridgeResult {
   const [client, setClient] = useState<Ds5BridgeHidClient | null>(null);
   const [authorizedDevices, setAuthorizedDevices] = useState<HIDDevice[]>([]);
   const [firmwareVersion, setFirmwareVersion] = useState<string | null>(null);
+  const [battery, setBattery] = useState<ControllerBatteryState | null>(null);
   const [signalStrengthRssi, setSignalStrengthRssi] = useState<number | null>(null);
   const [audioActivity, setAudioActivity] = useState<AudioActivityState | null>(null);
   const [config, setConfig] = useState<ConfigBody | null>(null);
@@ -231,6 +238,7 @@ export function useDs5Bridge(): UseDs5BridgeResult {
         clientRef.current = nextClient;
         setClient(nextClient);
         setFirmwareVersion(null);
+        setBattery(null);
         setSignalStrengthRssi(null);
         setAudioActivity(null);
         setError(null);
@@ -569,6 +577,15 @@ export function useDs5Bridge(): UseDs5BridgeResult {
   }, [refreshAuthorizedDevices]);
 
   useEffect(() => {
+    const device = client?.device;
+    if (!device) {
+      return;
+    }
+
+    return observeBatteryState(device, setBattery);
+  }, [client]);
+
+  useEffect(() => {
     if (!client) {
       return;
     }
@@ -593,6 +610,7 @@ export function useDs5Bridge(): UseDs5BridgeResult {
         usbEffectiveConfigRef.current = null;
         setClient(null);
         setFirmwareVersion(null);
+        setBattery(null);
         setSignalStrengthRssi(null);
         setAudioActivity(null);
         setConfig(null);
@@ -627,6 +645,7 @@ export function useDs5Bridge(): UseDs5BridgeResult {
     controllerModel,
     deviceLabel,
     firmwareVersion,
+    battery,
     signalStrengthRssi,
     audioActivity,
     authorizedDevices,

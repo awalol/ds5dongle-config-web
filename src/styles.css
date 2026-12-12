@@ -221,6 +221,12 @@ h1 { font-size: 1.375rem; font-weight: 500; }
 .device-metadata { flex-wrap: wrap; column-gap: 18px; }
 .device-metadata-item { flex-wrap: wrap; }
 .device-metadata code { font: inherit; font-weight: 600; }
+.device-battery-value { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.device-battery-value svg { flex-shrink: 0; }
+.device-battery-value[data-battery-state="charging"] svg,
+.device-battery-value[data-battery-state="full"] svg { color: var(--app-success); }
+.device-battery-value[data-battery-state="low"],
+.device-battery-value[data-battery-state="error"] { color: var(--app-error); }
 
 .app-footer {
   justify-content: space-between;

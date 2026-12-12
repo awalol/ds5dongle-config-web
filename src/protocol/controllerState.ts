@@ -1,11 +1,30 @@
 import { BUTTON_REMAP_COUNT, DPAD_MAX_ID, STICK_TRIGGER_FIRST, STICK_TRIGGER_PRESS } from "./buttons";
 
-// Button state lives in bytes 7-9 of USBGetStateData (DS5Dongle/src/utils.h).
+// Button state lives in bytes 7-9 and battery status in byte 52 of USBGetStateData (DS5Dongle/src/utils.h).
 const BUTTON_BYTE_DPAD_FACE = 7;
 const BUTTON_BYTE_SHOULDER = 8;
 const BUTTON_BYTE_SYSTEM = 9;
 const STATE_PAYLOAD_MIN_SIZE = BUTTON_BYTE_SYSTEM + 1;
+const BATTERY_STATUS_BYTE = 52;
+const BATTERY_LEVEL_MAX = 10;
+const POWER_STATE_DISCHARGING = 0x00;
+const POWER_STATE_CHARGING = 0x01;
+const POWER_STATE_FULL = 0x02;
+const POWER_STATE_ABNORMAL_VOLTAGE = 0x0a;
+const POWER_STATE_ABNORMAL_TEMPERATURE = 0x0b;
+const POWER_STATE_CHARGING_ERROR = 0x0f;
 const DPAD_NONE = 8;
+
+export const DEFAULT_BATTERY_REFRESH_INTERVAL_MS = 5_000;
+export const DEFAULT_BATTERY_STALE_TIMEOUT_MS = 1_500;
+
+export type BatteryChargingStatus = "discharging" | "charging" | "full" | "error";
+
+export interface ControllerBatteryState {
+  percent: number | null;
+  rawLevel: number;
+  status: BatteryChargingStatus;
+}
 
 /**
  * The dongle sends controller state on this input report
@@ -86,4 +105,151 @@ function collectStickDirections(pressed: number[], data: DataView) {
       }
     });
   }
+}
+
+/**
+ * Decodes DualSense battery capacity and charging status from USB input report
+ * 0x01 (`USBGetStateData` byte 52: low nibble = 10% step 0..10, high nibble =
+ * power state), matching Linux `hid-playstation.c`.
+ */
+export function decodeBatteryState(reportId: number, data: DataView): ControllerBatteryState | null {
+  if (reportId !== STATE_REPORT_ID || data.byteLength <= BATTERY_STATUS_BYTE) {
+    return null;
+  }
+
+  const raw = data.getUint8(BATTERY_STATUS_BYTE);
+  const rawLevel = raw & 0x0f;
+  const powerState = (raw >> 4) & 0x0f;
+
+  switch (powerState) {
+    case POWER_STATE_DISCHARGING:
+    case POWER_STATE_CHARGING:
+      if (rawLevel > BATTERY_LEVEL_MAX) {
+        return null;
+      }
+      return {
+        percent: Math.min(rawLevel * 10 + 5, 100),
+        rawLevel,
+        status: powerState === POWER_STATE_CHARGING ? "charging" : "discharging",
+      };
+    case POWER_STATE_FULL:
+      return {
+        percent: 100,
+        rawLevel,
+        status: "full",
+      };
+    case POWER_STATE_ABNORMAL_VOLTAGE:
+    case POWER_STATE_ABNORMAL_TEMPERATURE:
+    case POWER_STATE_CHARGING_ERROR:
+      return {
+        percent: null,
+        rawLevel,
+        status: "error",
+      };
+    default:
+      return null;
+  }
+}
+
+export function batteryStatesEqual(
+  a: ControllerBatteryState | null,
+  b: ControllerBatteryState | null,
+): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (!a || !b) {
+    return false;
+  }
+  return a.percent === b.percent && a.rawLevel === b.rawLevel && a.status === b.status;
+}
+
+/**
+ * Periodically samples one state input report so battery stays up to date
+ * without keeping an `inputreport` listener attached at 250-1000 Hz.
+ */
+export function observeBatteryState(
+  device: HIDDevice,
+  onChange: (battery: ControllerBatteryState | null) => void,
+  options: { intervalMs?: number; staleTimeoutMs?: number } = {},
+): () => void {
+  const intervalMs = options.intervalMs ?? DEFAULT_BATTERY_REFRESH_INTERVAL_MS;
+  const staleTimeoutMs = options.staleTimeoutMs ?? DEFAULT_BATTERY_STALE_TIMEOUT_MS;
+  let sampleTimerId: ReturnType<typeof setTimeout> | null = null;
+  let staleTimerId: ReturnType<typeof setTimeout> | null = null;
+  let listening = false;
+  let disposed = false;
+  let lastEmitted: ControllerBatteryState | null = null;
+
+  const emit = (next: ControllerBatteryState | null) => {
+    if (batteryStatesEqual(lastEmitted, next)) {
+      return;
+    }
+    lastEmitted = next;
+    onChange(next);
+  };
+
+  const stopListening = () => {
+    if (listening) {
+      device.removeEventListener("inputreport", onInputReport);
+      listening = false;
+    }
+  };
+
+  const clearStaleTimer = () => {
+    if (staleTimerId !== null) {
+      clearTimeout(staleTimerId);
+      staleTimerId = null;
+    }
+  };
+
+  const clearSampleTimer = () => {
+    if (sampleTimerId !== null) {
+      clearTimeout(sampleTimerId);
+      sampleTimerId = null;
+    }
+  };
+
+  const onInputReport = (event: HIDInputReportEvent) => {
+    if (disposed) {
+      return;
+    }
+
+    const nextBattery = decodeBatteryState(event.reportId, event.data);
+    if (!nextBattery) {
+      return;
+    }
+
+    stopListening();
+    clearStaleTimer();
+    emit(nextBattery);
+    clearSampleTimer();
+    sampleTimerId = setTimeout(startSample, intervalMs);
+  };
+
+  const startSample = () => {
+    sampleTimerId = null;
+    if (disposed || listening || !device.opened) {
+      return;
+    }
+
+    listening = true;
+    device.addEventListener("inputreport", onInputReport);
+    clearStaleTimer();
+    staleTimerId = setTimeout(() => {
+      staleTimerId = null;
+      if (!disposed) {
+        emit(null);
+      }
+    }, staleTimeoutMs);
+  };
+
+  startSample();
+
+  return () => {
+    disposed = true;
+    stopListening();
+    clearStaleTimer();
+    clearSampleTimer();
+  };
 }

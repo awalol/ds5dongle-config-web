@@ -80,6 +80,7 @@ export default function App() {
             statusText={bridge.statusText}
             deviceLabel={bridge.deviceLabel}
             firmwareVersion={bridge.firmwareVersion}
+            battery={bridge.battery}
             signalStrengthRssi={bridge.signalStrengthRssi}
             audioActivity={bridge.audioActivity}
             isBusy={isBusy}

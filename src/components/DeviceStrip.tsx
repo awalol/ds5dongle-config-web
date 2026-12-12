@@ -1,7 +1,17 @@
-import { Power, Usb } from "lucide-react";
+import {
+  Battery,
+  BatteryCharging,
+  BatteryFull,
+  BatteryLow,
+  BatteryMedium,
+  BatteryWarning,
+  Power,
+  Usb,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
 import controllerArtwork from "@/assets/dualsense.svg";
+import type { ControllerBatteryState } from "../protocol/controllerState";
 import type { AudioActivityState } from "../protocol/ds5BridgeHid";
 
 interface DeviceStripProps {
@@ -12,6 +22,7 @@ interface DeviceStripProps {
   onReconnect: () => void;
   deviceLabel: string;
   firmwareVersion: string | null;
+  battery: ControllerBatteryState | null;
   signalStrengthRssi: number | null;
   audioActivity: AudioActivityState | null;
   isBusy: boolean;
@@ -28,6 +39,7 @@ export function DeviceStrip({
   onReconnect,
   deviceLabel,
   firmwareVersion,
+  battery,
   signalStrengthRssi,
   audioActivity,
   isBusy,
@@ -36,6 +48,7 @@ export function DeviceStrip({
   onConnectAuthorized,
 }: DeviceStripProps) {
   const { t } = useTranslation();
+  const batteryDisplay = formatBattery(battery, t);
 
   return (
     <section aria-label={t("device.label")} className="device-strip-card">
@@ -50,6 +63,13 @@ export function DeviceStrip({
                 <span className="device-metadata-item">
                   <span>{t("device.firmwareVersion")}</span>
                   <code>{firmwareVersion || t("device.firmwareUnknown")}</code>
+                </span>
+                <span className="device-metadata-item" title={t("device.batteryTitle")}>
+                  <span>{t("device.battery")}</span>
+                  <code className="device-battery-value" data-battery-state={batteryDisplay.state}>
+                    <BatteryIcon battery={battery} />
+                    <span>{batteryDisplay.text}</span>
+                  </code>
                 </span>
                 <span className="device-metadata-item" title={t("device.signalStrengthTitle")}>
                   <span>{t("device.signalStrength")}</span>
@@ -102,6 +122,63 @@ export function DeviceStrip({
       {connected && needsReconnect && <div className="feature-warning" role="status">{t("actions.reconnectRequired")}</div>}
     </section>
   );
+}
+
+function BatteryIcon({ battery }: { battery: ControllerBatteryState | null }) {
+  if (!battery) {
+    return <Battery size={15} aria-hidden="true" />;
+  }
+  if (battery.status === "charging") {
+    return <BatteryCharging size={15} aria-hidden="true" />;
+  }
+  if (battery.status === "full") {
+    return <BatteryFull size={15} aria-hidden="true" />;
+  }
+  if (battery.status === "error") {
+    return <BatteryWarning size={15} aria-hidden="true" />;
+  }
+  const percent = battery.percent ?? 0;
+  if (percent <= 20) {
+    return <BatteryLow size={15} aria-hidden="true" />;
+  }
+  if (percent <= 60) {
+    return <BatteryMedium size={15} aria-hidden="true" />;
+  }
+  return <BatteryFull size={15} aria-hidden="true" />;
+}
+
+function formatBattery(
+  battery: ControllerBatteryState | null,
+  t: (key: string) => string,
+): { text: string; state: "unknown" | "normal" | "low" | "charging" | "full" | "error" } {
+  if (!battery) {
+    return { text: t("device.batteryUnknown"), state: "unknown" };
+  }
+
+  switch (battery.status) {
+    case "charging":
+      return {
+        text: `${battery.percent ?? 0}% · ${t("device.batteryCharging")}`,
+        state: "charging",
+      };
+    case "full":
+      return {
+        text: `100% · ${t("device.batteryFull")}`,
+        state: "full",
+      };
+    case "error":
+      return {
+        text: t("device.batteryError"),
+        state: "error",
+      };
+    case "discharging": {
+      const percent = battery.percent ?? 0;
+      return {
+        text: `${percent}%`,
+        state: percent <= 20 ? "low" : "normal",
+      };
+    }
+  }
 }
 
 function formatSignalStrength(
