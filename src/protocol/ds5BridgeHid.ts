@@ -6,16 +6,21 @@ import {
 } from "./config";
 import {
   ButtonProtocolError,
+  RemapReportData,
   ShortcutSlot,
+  StickRemapSlot,
   buttonRemapsEqual,
   decodeButtonRemap,
+  decodeRemapReport,
   decodeShortcutSlots,
   encodeButtonRemap,
+  encodeRemapReport,
   encodeShortcutSlots,
   REPORT_BUTTON_REMAP,
   REPORT_BUTTON_SHORTCUT,
   SHORTCUT_FLAG_MODIFIER_HOLD,
   shortcutSlotsEqual,
+  stickRemapsEqual,
 } from "./buttons";
 
 export const SONY_VENDOR_ID = 0x054c;
@@ -119,6 +124,11 @@ export class Ds5BridgeHidClient {
     return decodeButtonRemap(await this.device.receiveFeatureReport(REPORT_BUTTON_REMAP));
   }
 
+  async readRemapSettings(): Promise<RemapReportData> {
+    await this.open();
+    return decodeRemapReport(await this.device.receiveFeatureReport(REPORT_BUTTON_REMAP));
+  }
+
   async readShortcuts(): Promise<ShortcutSlot[]> {
     await this.open();
     return decodeShortcutSlots(await this.device.receiveFeatureReport(REPORT_BUTTON_SHORTCUT));
@@ -135,21 +145,31 @@ export class Ds5BridgeHidClient {
   }
 
   async applyButtonRemap(remap: readonly number[]): Promise<number[]> {
+    const applied = await this.applyRemapSettings(remap, null);
+    return applied.buttonRemap;
+  }
+
+  async applyRemapSettings(
+    remap: readonly number[],
+    stickRemap: readonly StickRemapSlot[] | null = null,
+  ): Promise<RemapReportData> {
     await this.open();
     // The HID descriptor declares report 0xFA as a 63-byte feature report.
     // Pad the remap table because some host HID stacks reject short writes.
     const report = new Uint8Array(new ArrayBuffer(FEATURE_REPORT_PAYLOAD_SIZE));
-    report.set(encodeButtonRemap(remap));
+    report.set(encodeRemapReport(remap, stickRemap));
     await this.device.sendFeatureReport(REPORT_BUTTON_REMAP, report);
     await settleFeatureReport();
 
-    const applied = await this.readButtonRemap();
-    if (!buttonRemapsEqual(applied, remap)) {
+    const applied = await this.readRemapSettings();
+    const stickMatches =
+      stickRemap === null ? true : stickRemapsEqual(applied.stickRemap, stickRemap);
+    if (!buttonRemapsEqual(applied.buttonRemap, remap) || !stickMatches) {
       throw new ButtonProtocolError("remapVerificationFailed", {});
     }
 
     await this.saveToFlash();
-    return this.readButtonRemap();
+    return this.readRemapSettings();
   }
 
   async applyShortcuts(shortcuts: readonly ShortcutSlot[]): Promise<ShortcutSlot[]> {

@@ -70,6 +70,14 @@ export const TOUCHPAD_ZONES = ["topLeft", "bottomLeft", "topRight", "bottomRight
 export const TOUCHPAD_EVENTS = ["touch", "click"] as const;
 export const REMAP_SLOT_COUNT = BUTTON_REMAP_COUNT + TOUCHPAD_ZONES.length * TOUCHPAD_EVENTS.length;
 const TOUCHPAD_REMAP_MARKER = 0xa1;
+const TOUCHPAD_REMAP_REPORT_SIZE = REMAP_SLOT_COUNT + 1;
+export const STICK_REMAP_COUNT = 8;
+export const STICK_REMAP_THRESHOLD_MIN = 10;
+export const STICK_REMAP_THRESHOLD_MAX = 100;
+export const STICK_REMAP_THRESHOLD_DEFAULT = 95;
+const STICK_REMAP_MARKER = 0xa2;
+export const STICK_REMAP_REPORT_SIZE =
+  TOUCHPAD_REMAP_REPORT_SIZE + STICK_REMAP_COUNT + STICK_REMAP_COUNT + 1 + 1;
 export const DUALSENSE_BUTTON_SOURCE_COUNT = 23;
 export const DPAD_MAX_ID = 7;
 
@@ -164,9 +172,40 @@ export interface ShortcutSlot {
   flags: number;
 }
 
+export interface StickRemapSlot {
+  target: number;
+  threshold: number;
+  hold: boolean;
+}
+
+export interface RemapReportData {
+  buttonRemap: number[];
+  stickRemap: StickRemapSlot[] | null;
+}
+
 export const DEFAULT_BUTTON_REMAP: readonly number[] = Object.freeze(
   Array.from({ length: REMAP_SLOT_COUNT }, (_, index) => Math.min(index, BUTTON_DISABLE_ID)),
 );
+
+export function createDefaultStickRemapSlot(): StickRemapSlot {
+  return {
+    target: BUTTON_DISABLE_ID,
+    threshold: STICK_REMAP_THRESHOLD_DEFAULT,
+    hold: false,
+  };
+}
+
+export function createDefaultStickRemap(): StickRemapSlot[] {
+  return Array.from({ length: STICK_REMAP_COUNT }, createDefaultStickRemapSlot);
+}
+
+export function isStickRemapSlotDefault(slot: StickRemapSlot): boolean {
+  return (
+    slot.target === BUTTON_DISABLE_ID &&
+    slot.threshold === STICK_REMAP_THRESHOLD_DEFAULT &&
+    !slot.hold
+  );
+}
 
 export function createDisabledShortcut(): ShortcutSlot {
   return {
@@ -182,20 +221,111 @@ export function createDefaultShortcutSlots(): ShortcutSlot[] {
   return Array.from({ length: SHORTCUT_COUNT }, createDisabledShortcut);
 }
 
-export function decodeButtonRemap(source: ArrayBuffer | DataView | Uint8Array): number[] {
+export function decodeRemapReport(source: ArrayBuffer | DataView | Uint8Array): RemapReportData {
   const bytes = reportPayload(source, REPORT_BUTTON_REMAP, BUTTON_REMAP_COUNT);
   const count = bytes[REMAP_SLOT_COUNT] === TOUCHPAD_REMAP_MARKER ? REMAP_SLOT_COUNT : BUTTON_REMAP_COUNT;
-  const remap = Array.from(bytes.slice(0, count));
-  const invalidIndex = remap.findIndex((button) => button < 0 || button >= BUTTON_REMAP_COUNT);
+  const buttonRemap = Array.from(bytes.slice(0, count));
+  const invalidIndex = buttonRemap.findIndex((button) => button < 0 || button >= BUTTON_REMAP_COUNT);
 
   if (invalidIndex >= 0) {
     throw new ButtonProtocolError("invalidRemap", {
       index: invalidIndex,
-      value: remap[invalidIndex],
+      value: buttonRemap[invalidIndex],
     });
   }
 
-  return remap;
+  let stickRemap: StickRemapSlot[] | null = null;
+  if (
+    count === REMAP_SLOT_COUNT &&
+    bytes.length >= STICK_REMAP_REPORT_SIZE &&
+    bytes[STICK_REMAP_REPORT_SIZE - 1] === STICK_REMAP_MARKER
+  ) {
+    const stickOffset = TOUCHPAD_REMAP_REPORT_SIZE;
+    const thresholdOffset = stickOffset + STICK_REMAP_COUNT;
+    const holdMask = bytes[thresholdOffset + STICK_REMAP_COUNT];
+    stickRemap = Array.from({ length: STICK_REMAP_COUNT }, (_, index) => {
+      const target = bytes[stickOffset + index];
+      if (target < 0 || target >= BUTTON_REMAP_COUNT) {
+        throw new ButtonProtocolError("invalidRemap", {
+          index: stickOffset + index,
+          value: target,
+        });
+      }
+      const threshold = bytes[thresholdOffset + index];
+      if (threshold < STICK_REMAP_THRESHOLD_MIN || threshold > STICK_REMAP_THRESHOLD_MAX) {
+        throw new ButtonProtocolError("invalidRemap", {
+          index: thresholdOffset + index,
+          value: threshold,
+        });
+      }
+      return {
+        target,
+        threshold,
+        hold: (holdMask & (1 << index)) !== 0,
+      };
+    });
+  }
+
+  return { buttonRemap, stickRemap };
+}
+
+export function decodeButtonRemap(source: ArrayBuffer | DataView | Uint8Array): number[] {
+  return decodeRemapReport(source).buttonRemap;
+}
+
+export function encodeRemapReport(
+  remap: readonly number[],
+  stickRemap: readonly StickRemapSlot[] | null = null,
+): Uint8Array<ArrayBuffer> {
+  if (stickRemap === null) {
+    return encodeButtonRemap(remap);
+  }
+  if (remap.length !== REMAP_SLOT_COUNT) {
+    throw new ButtonProtocolError("invalidRemapLength", {
+      count: remap.length,
+      expected: REMAP_SLOT_COUNT,
+    });
+  }
+  if (stickRemap.length !== STICK_REMAP_COUNT) {
+    throw new ButtonProtocolError("invalidRemapLength", {
+      count: stickRemap.length,
+      expected: STICK_REMAP_COUNT,
+    });
+  }
+
+  const bytes = new Uint8Array(new ArrayBuffer(STICK_REMAP_REPORT_SIZE));
+  bytes.set(encodeButtonRemap(remap));
+  const stickOffset = TOUCHPAD_REMAP_REPORT_SIZE;
+  const thresholdOffset = stickOffset + STICK_REMAP_COUNT;
+  let holdMask = 0;
+
+  stickRemap.forEach((slot, index) => {
+    if (!Number.isInteger(slot.target) || slot.target < 0 || slot.target >= BUTTON_REMAP_COUNT) {
+      throw new ButtonProtocolError("invalidRemap", {
+        index: stickOffset + index,
+        value: slot.target,
+      });
+    }
+    if (
+      !Number.isInteger(slot.threshold) ||
+      slot.threshold < STICK_REMAP_THRESHOLD_MIN ||
+      slot.threshold > STICK_REMAP_THRESHOLD_MAX
+    ) {
+      throw new ButtonProtocolError("invalidRemap", {
+        index: thresholdOffset + index,
+        value: slot.threshold,
+      });
+    }
+    bytes[stickOffset + index] = slot.target;
+    bytes[thresholdOffset + index] = slot.threshold;
+    if (slot.hold) {
+      holdMask |= 1 << index;
+    }
+  });
+
+  bytes[thresholdOffset + STICK_REMAP_COUNT] = holdMask;
+  bytes[STICK_REMAP_REPORT_SIZE - 1] = STICK_REMAP_MARKER;
+  return bytes;
 }
 
 export function encodeButtonRemap(remap: readonly number[]): Uint8Array<ArrayBuffer> {
@@ -323,6 +453,24 @@ export function isShortcutSlotValid(slot: ShortcutSlot): boolean {
 
 export function buttonRemapsEqual(left: readonly number[], right: readonly number[]): boolean {
   return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
+export function stickRemapsEqual(
+  left: readonly StickRemapSlot[] | null,
+  right: readonly StickRemapSlot[] | null,
+): boolean {
+  if (left === right) {
+    return true;
+  }
+  if (!left || !right || left.length !== right.length) {
+    return false;
+  }
+  return left.every(
+    (slot, index) =>
+      slot.target === right[index].target &&
+      slot.threshold === right[index].threshold &&
+      slot.hold === right[index].hold,
+  );
 }
 
 export function shortcutSlotsEqual(left: readonly ShortcutSlot[], right: readonly ShortcutSlot[]): boolean {

@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { ArrowRight, Crosshair, Gamepad2, RefreshCw, RotateCcw, Save, Touchpad } from "lucide-react";
+import { ArrowRight, Crosshair, Gamepad2, Joystick, RefreshCw, RotateCcw, Save, Touchpad } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
+import InputAdornment from "@mui/material/InputAdornment";
 import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
 import Select from "@mui/material/Select";
+import Slider from "@mui/material/Slider";
+import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import { DualSenseArtwork } from "@/components/remap/DualSenseArtwork";
@@ -19,12 +22,18 @@ import {
   DEFAULT_BUTTON_REMAP,
   DUALSENSE_BUTTON_SOURCE_COUNT,
   REMAP_SLOT_COUNT,
+  STICK_REMAP_THRESHOLD_DEFAULT,
+  STICK_REMAP_THRESHOLD_MAX,
+  STICK_REMAP_THRESHOLD_MIN,
+  STICK_TRIGGER_TRANSLATION_KEYS,
   TOUCHPAD_EVENTS,
   TOUCHPAD_ZONES,
+  isStickRemapSlotDefault,
 } from "@/protocol/buttons";
 
 interface RemapPageProps {
   bridge: UseDs5BridgeResult;
+  initialSource?: number;
 }
 
 type DpadDirection =
@@ -76,7 +85,18 @@ function dpadHotspots(x: number, y: number, span: number, arm: number): Controll
   }));
 }
 
+const LEFT_STICK_SOURCE = 18;
+const RIGHT_STICK_SOURCE = 19;
 const TOUCHPAD_SOURCE = 21;
+const STICK_REMAP_SOURCE_START = REMAP_SLOT_COUNT;
+const STICK_DIRECTION_KEYS = ["stickUp", "stickDown", "stickLeft", "stickRight"] as const;
+const STICK_DIRECTION_AREAS = ["up", "down", "left", "right"] as const;
+const STICK_THRESHOLD_MARKS = [
+  { value: 25 },
+  { value: 50 },
+  { value: 75 },
+  { value: 100 },
+];
 
 const DUALSENSE_HOTSPOTS: readonly ControllerHotspot[] = [
   ...dpadHotspots(16, 40.1, 20.8, 35),
@@ -120,9 +140,9 @@ const DUALSENSE_EDGE_HOTSPOTS: readonly ControllerHotspot[] = [
   { source: 26, x: 67.5, y: 89, shape: "paddle" },
 ];
 
-export function RemapPage({ bridge }: RemapPageProps) {
+export function RemapPage({ bridge, initialSource = 8 }: RemapPageProps) {
   const { t } = useTranslation();
-  const [selectedSource, setSelectedSource] = useState(8);
+  const [selectedSource, setSelectedSource] = useState(initialSource);
   const [highlightedSource, setHighlightedSource] = useState<number | null>(null);
   const [isPickingTarget, setIsPickingTarget] = useState(false);
   const [controllerModel, setControllerModel] = useState<ControllerModel>("dualsense");
@@ -130,28 +150,56 @@ export function RemapPage({ bridge }: RemapPageProps) {
   const controllerHotspots = isDualSenseEdge ? DUALSENSE_EDGE_HOTSPOTS : DUALSENSE_HOTSPOTS;
   const visibleSourceCount = isDualSenseEdge ? BUTTON_SOURCE_COUNT : DUALSENSE_BUTTON_SOURCE_COUNT;
   const supportsZones = bridge.buttonRemap.length === REMAP_SLOT_COUNT;
-  const isZone = selectedSource >= BUTTON_REMAP_COUNT;
-  const selectedHotspot = isZone ? TOUCHPAD_SOURCE : selectedSource;
+  const supportsStick = bridge.stickRemap !== null;
+  const isZone = selectedSource >= BUTTON_REMAP_COUNT && selectedSource < STICK_REMAP_SOURCE_START;
+  const isStick = selectedSource >= STICK_REMAP_SOURCE_START;
+  const stickIndex = isStick ? selectedSource - STICK_REMAP_SOURCE_START : -1;
+  const selectedHotspot = isZone
+    ? TOUCHPAD_SOURCE
+    : isStick
+      ? stickIndex < 4
+        ? LEFT_STICK_SOURCE
+        : RIGHT_STICK_SOURCE
+      : selectedSource;
   const isTouchpadSelected = selectedHotspot === TOUCHPAD_SOURCE;
+  const isStickGroupSelected =
+    selectedHotspot === LEFT_STICK_SOURCE || selectedHotspot === RIGHT_STICK_SOURCE;
+  const activeStickSide = selectedHotspot === RIGHT_STICK_SOURCE ? 1 : 0;
   const zoneIndex = isZone ? (selectedSource - BUTTON_REMAP_COUNT) % TOUCHPAD_ZONES.length : 0;
   const eventIndex = isZone ? Math.floor((selectedSource - BUTTON_REMAP_COUNT) / TOUCHPAD_ZONES.length) : 0;
-  const defaultTarget = DEFAULT_BUTTON_REMAP[selectedSource];
-  const selectedTarget = bridge.buttonRemap[selectedSource] ?? defaultTarget;
+  const selectedStickSlot = isStick && bridge.stickRemap ? bridge.stickRemap[stickIndex] ?? null : null;
+  const [thresholdDraft, setThresholdDraft] = useState(String(STICK_REMAP_THRESHOLD_DEFAULT));
+  const defaultTarget = isStick ? BUTTON_DISABLE_ID : DEFAULT_BUTTON_REMAP[selectedSource];
+  const selectedTarget = isStick
+    ? (selectedStickSlot?.target ?? BUTTON_DISABLE_ID)
+    : (bridge.buttonRemap[selectedSource] ?? defaultTarget);
+  const isSelectedModified = isStick
+    ? Boolean(selectedStickSlot && !isStickRemapSlotDefault(selectedStickSlot))
+    : selectedTarget !== defaultTarget;
   const isBusy = bridge.operation !== null;
   const canEdit = bridge.isConnected && !isBusy;
   const targetButtons = useMemo(
     () => [...Array.from({ length: visibleSourceCount }, (_, target) => target), BUTTON_DISABLE_ID],
     [visibleSourceCount],
   );
-  const changedMappings = useMemo(
-    () =>
-      bridge.buttonRemap
-        .map((target, source) => ({ source, target }))
-        .filter(({ source, target }) =>
-          (source < visibleSourceCount || source >= BUTTON_REMAP_COUNT) && target !== DEFAULT_BUTTON_REMAP[source],
-        ),
-    [bridge.buttonRemap, visibleSourceCount],
-  );
+  const changedMappings = useMemo(() => {
+    const buttonChanges = bridge.buttonRemap
+      .map((target, source) => ({ source, target, detail: null as string | null }))
+      .filter(({ source, target }) =>
+        (source < visibleSourceCount || source >= BUTTON_REMAP_COUNT) && target !== DEFAULT_BUTTON_REMAP[source],
+      );
+    const stickChanges = (bridge.stickRemap ?? [])
+      .map((slot, index) => ({
+        source: STICK_REMAP_SOURCE_START + index,
+        target: slot.target,
+        detail: slot.hold ? `${slot.threshold}% · ${t("remap.stickModeHold")}` : `${slot.threshold}%`,
+      }))
+      .filter(({ target }) => target !== BUTTON_DISABLE_ID);
+    return [...buttonChanges, ...stickChanges];
+  }, [bridge.buttonRemap, bridge.stickRemap, t, visibleSourceCount]);
+  const hasAnyResettableChanges =
+    changedMappings.length > 0 ||
+    Boolean(bridge.stickRemap?.some((slot) => !isStickRemapSlotDefault(slot)));
 
   useEffect(() => {
     if (bridge.isConnected && bridge.controllerModel) {
@@ -162,10 +210,19 @@ export function RemapPage({ bridge }: RemapPageProps) {
   useEffect(() => {
     setHighlightedSource(null);
     setIsPickingTarget(false);
-    setSelectedSource((current) =>
-      current < visibleSourceCount || (supportsZones && current >= BUTTON_REMAP_COUNT) ? current : 8,
-    );
-  }, [visibleSourceCount, supportsZones]);
+    setSelectedSource((current) => {
+      if (current < visibleSourceCount) return current;
+      if (supportsZones && current >= BUTTON_REMAP_COUNT && current < STICK_REMAP_SOURCE_START) return current;
+      if (supportsStick && current >= STICK_REMAP_SOURCE_START) return current;
+      return 8;
+    });
+  }, [visibleSourceCount, supportsZones, supportsStick]);
+
+  useEffect(() => {
+    if (selectedStickSlot) {
+      setThresholdDraft(String(selectedStickSlot.threshold));
+    }
+  }, [selectedStickSlot?.threshold, stickIndex]);
 
   // Picking writes straight to the device, so a disconnect or a pending
   // operation leaves the mode instead of swallowing clicks on the artwork.
@@ -190,17 +247,41 @@ export function RemapPage({ bridge }: RemapPageProps) {
 
   const buttonLabel = (button: number) => {
     if (button < BUTTON_REMAP_COUNT) return t(`buttons.${BUTTON_TRANSLATION_KEYS[button]}`);
+    if (button >= STICK_REMAP_SOURCE_START) {
+      const key = STICK_TRIGGER_TRANSLATION_KEYS[button - STICK_REMAP_SOURCE_START];
+      return t(`buttons.${key}`);
+    }
     const slot = button - BUTTON_REMAP_COUNT;
     const event = TOUCHPAD_EVENTS[Math.floor(slot / TOUCHPAD_ZONES.length)];
     const zone = TOUCHPAD_ZONES[slot % TOUCHPAD_ZONES.length];
     return `${t(`remap.${event}`)} · ${t(`remap.${zone}`)}`;
   };
   const targetLabel = (target: number) =>
-    isZone && target === BUTTON_DISABLE_ID ? t("remap.unassigned") : buttonLabel(target);
+    (isZone || isStick) && target === BUTTON_DISABLE_ID ? t("remap.unassigned") : buttonLabel(target);
 
   const selectSource = (source: number) => {
     setIsPickingTarget(false);
     setSelectedSource(source);
+  };
+
+  const applyTarget = (target: number) => {
+    if (isStick) {
+      bridge.setStickRemap(stickIndex, { target });
+      return;
+    }
+    bridge.setButtonRemap(selectedSource, target);
+  };
+
+  const restoreSelected = () => {
+    if (isStick) {
+      bridge.setStickRemap(stickIndex, {
+        target: BUTTON_DISABLE_ID,
+        threshold: STICK_REMAP_THRESHOLD_DEFAULT,
+        hold: false,
+      });
+      return;
+    }
+    bridge.setButtonRemap(selectedSource, defaultTarget);
   };
 
   // While picking, a hotspot chooses the mapped output for the source being
@@ -210,7 +291,7 @@ export function RemapPage({ bridge }: RemapPageProps) {
       setSelectedSource(source);
       return;
     }
-    bridge.setButtonRemap(selectedSource, source);
+    applyTarget(source);
     setIsPickingTarget(false);
   };
 
@@ -240,7 +321,7 @@ export function RemapPage({ bridge }: RemapPageProps) {
             type="button"
             variant="text"
             onClick={bridge.resetButtonRemap}
-            disabled={!canEdit || changedMappings.length === 0}
+            disabled={!canEdit || !hasAnyResettableChanges}
           >
             <RotateCcw size={16} />
             {t("remap.resetAll")}
@@ -298,8 +379,18 @@ export function RemapPage({ bridge }: RemapPageProps) {
                 targetSource={isPickingTarget ? selectedTarget : null}
               />
               {controllerHotspots.map(({ source, x, y, compact, shape, direction, span, arm }) => {
-                const changed = bridge.buttonRemap[source] !== source ||
-                  (source === TOUCHPAD_SOURCE && changedMappings.some((mapping) => mapping.source >= BUTTON_REMAP_COUNT));
+                const changed =
+                  bridge.buttonRemap[source] !== source ||
+                  (source === TOUCHPAD_SOURCE &&
+                    changedMappings.some(
+                      (mapping) =>
+                        mapping.source >= BUTTON_REMAP_COUNT &&
+                        mapping.source < STICK_REMAP_SOURCE_START,
+                    )) ||
+                  (source === LEFT_STICK_SOURCE &&
+                    Boolean(bridge.stickRemap?.slice(0, 4).some((slot) => slot.target !== BUTTON_DISABLE_ID))) ||
+                  (source === RIGHT_STICK_SOURCE &&
+                    Boolean(bridge.stickRemap?.slice(4, 8).some((slot) => slot.target !== BUTTON_DISABLE_ID)));
                 const isEdgeTouchpad = isDualSenseEdge && source === TOUCHPAD_SOURCE;
                 const hasHitArea = isEdgeTouchpad || shape === "dpad";
                 return (
@@ -400,8 +491,79 @@ export function RemapPage({ bridge }: RemapPageProps) {
             {isTouchpadSelected && !supportsZones ? (
               <p className="empty-copy">{t("remap.zonesUnavailable")}</p>
             ) : null}
+            {isStickGroupSelected && supportsStick && bridge.stickRemap ? (
+              <section className="stick-remap" aria-label={t("remap.stickDirections")}>
+                <div className="touchpad-remap-heading">
+                  <h3>
+                    <Joystick size={17} aria-hidden="true" />
+                    {t("remap.stickDirections")}
+                  </h3>
+                  <ToggleButtonGroup
+                    exclusive
+                    size="small"
+                    className="controller-model-tabs"
+                    aria-label={t("remap.stickDirections")}
+                    value={activeStickSide}
+                    onChange={(_, value) => {
+                      if (value === null) return;
+                      const nextSide = Number(value);
+                      if (isStick) {
+                        selectSource(STICK_REMAP_SOURCE_START + nextSide * 4 + (stickIndex % 4));
+                      } else {
+                        selectSource(nextSide === 0 ? LEFT_STICK_SOURCE : RIGHT_STICK_SOURCE);
+                      }
+                    }}
+                  >
+                    <ToggleButton value={0}>{t("remap.leftStick")}</ToggleButton>
+                    <ToggleButton value={1}>{t("remap.rightStick")}</ToggleButton>
+                  </ToggleButtonGroup>
+                </div>
+                <div className="stick-direction-grid">
+                  {STICK_DIRECTION_KEYS.map((dirKey, dirIndex) => {
+                    const index = activeStickSide * 4 + dirIndex;
+                    const source = STICK_REMAP_SOURCE_START + index;
+                    const slot = bridge.stickRemap![index];
+                    const assigned = slot.target !== BUTTON_DISABLE_ID;
+                    const label = assigned ? buttonLabel(slot.target) : t("remap.unassigned");
+                    return (
+                      <ButtonBase
+                        key={source}
+                        className={`touchpad-zone-card stick-direction-card stick-area-${STICK_DIRECTION_AREAS[dirIndex]}${assigned ? " assigned" : ""}`}
+                        aria-label={`${buttonLabel(source)}: ${label}${assigned ? ` (${slot.threshold}%)` : ""}`}
+                        aria-pressed={selectedSource === source}
+                        onClick={() => selectSource(source)}
+                      >
+                        <span className="touchpad-zone-name">{t(`remap.${dirKey}`)}</span>
+                        <strong className="touchpad-zone-target">
+                          {assigned ? `${label} · ${slot.threshold}%` : "–"}
+                        </strong>
+                      </ButtonBase>
+                    );
+                  })}
+                  {(() => {
+                    const pressSource = activeStickSide === 0 ? LEFT_STICK_SOURCE : RIGHT_STICK_SOURCE;
+                    const pressTarget = bridge.buttonRemap[pressSource] ?? pressSource;
+                    const pressModified = pressTarget !== pressSource;
+                    return (
+                      <ButtonBase
+                        className={`touchpad-zone-card stick-direction-card stick-area-press${pressModified ? " assigned" : ""}`}
+                        aria-label={`${buttonLabel(pressSource)}: ${buttonLabel(pressTarget)}`}
+                        aria-pressed={selectedSource === pressSource}
+                        onClick={() => selectSource(pressSource)}
+                      >
+                        <span className="touchpad-zone-name">{t("remap.stickPress")}</span>
+                        <strong className="touchpad-zone-target">{buttonLabel(pressTarget)}</strong>
+                      </ButtonBase>
+                    );
+                  })()}
+                </div>
+              </section>
+            ) : null}
+            {isStickGroupSelected && !supportsStick ? (
+              <p className="empty-copy">{t("remap.stickUnavailable")}</p>
+            ) : null}
             <div
-              className={`mapping-flow${selectedTarget !== defaultTarget ? " modified" : ""}`}
+              className={`mapping-flow${isSelectedModified ? " modified" : ""}`}
               aria-label={t("remap.mappingPreview")}
             >
               <div className="mapping-flow-node">
@@ -429,9 +591,7 @@ export function RemapPage({ bridge }: RemapPageProps) {
                     inputProps={{ id: "remap-target", "aria-label": t("remap.targetButton") }}
                     value={selectedTarget}
                     disabled={!canEdit}
-                    onChange={(event) =>
-                      bridge.setButtonRemap(selectedSource, Number(event.target.value))
-                    }
+                    onChange={(event) => applyTarget(Number(event.target.value))}
                   >
                     {targetButtons.map((target) => (
                       <MenuItem key={target} value={target}>
@@ -457,12 +617,112 @@ export function RemapPage({ bridge }: RemapPageProps) {
                 </p>
               ) : null}
 
+              {isStick && selectedStickSlot ? (
+                <>
+                  <div className="stick-threshold-field">
+                    <div className="stick-threshold-header">
+                      <label className="field-label" htmlFor="stick-threshold-input">
+                        {t("remap.stickThreshold")}
+                      </label>
+                      <span className="stick-threshold-value">{selectedStickSlot.threshold}%</span>
+                    </div>
+                    <div className="stick-threshold-controls">
+                      <Slider
+                        size="small"
+                        min={STICK_REMAP_THRESHOLD_MIN}
+                        max={STICK_REMAP_THRESHOLD_MAX}
+                        step={1}
+                        marks={STICK_THRESHOLD_MARKS}
+                        value={selectedStickSlot.threshold}
+                        disabled={!canEdit}
+                        valueLabelDisplay="auto"
+                        valueLabelFormat={(value) => `${value}%`}
+                        aria-label={t("remap.stickThreshold")}
+                        onChange={(_, value) => {
+                          const nextValue = Array.isArray(value) ? value[0] : value;
+                          bridge.setStickRemap(stickIndex, { threshold: nextValue });
+                        }}
+                      />
+                      <TextField
+                        id="stick-threshold-input"
+                        type="number"
+                        size="small"
+                        className="stick-threshold-number"
+                        value={thresholdDraft}
+                        disabled={!canEdit}
+                        slotProps={{
+                          htmlInput: {
+                            min: STICK_REMAP_THRESHOLD_MIN,
+                            max: STICK_REMAP_THRESHOLD_MAX,
+                            step: 1,
+                            "aria-label": t("remap.stickThreshold"),
+                          },
+                          input: {
+                            endAdornment: <InputAdornment position="end">%</InputAdornment>,
+                          },
+                        }}
+                        onChange={(event) => {
+                          const raw = event.target.value;
+                          setThresholdDraft(raw);
+                          const parsed = Number(raw);
+                          if (
+                            raw.trim() !== "" &&
+                            Number.isFinite(parsed) &&
+                            parsed >= STICK_REMAP_THRESHOLD_MIN &&
+                            parsed <= STICK_REMAP_THRESHOLD_MAX
+                          ) {
+                            bridge.setStickRemap(stickIndex, { threshold: Math.round(parsed) });
+                          }
+                        }}
+                        onBlur={() => {
+                          const parsed = Number(thresholdDraft);
+                          if (thresholdDraft.trim() !== "" && Number.isFinite(parsed)) {
+                            const clamped = Math.min(
+                              STICK_REMAP_THRESHOLD_MAX,
+                              Math.max(STICK_REMAP_THRESHOLD_MIN, Math.round(parsed)),
+                            );
+                            bridge.setStickRemap(stickIndex, { threshold: clamped });
+                            setThresholdDraft(String(clamped));
+                          } else {
+                            setThresholdDraft(String(selectedStickSlot.threshold));
+                          }
+                        }}
+                      />
+                    </div>
+                    <p className="stick-setting-hint">{t("remap.stickThresholdHint")}</p>
+                  </div>
+
+                  <div className="stick-mode-field">
+                    <span className="field-label">{t("remap.stickTriggerMode")}</span>
+                    <ToggleButtonGroup
+                      exclusive
+                      size="small"
+                      fullWidth
+                      className="controller-model-tabs"
+                      aria-label={t("remap.stickTriggerMode")}
+                      value={selectedStickSlot.hold ? "hold" : "pulse"}
+                      disabled={!canEdit}
+                      onChange={(_, value) => {
+                        if (value === null) return;
+                        bridge.setStickRemap(stickIndex, { hold: value === "hold" });
+                      }}
+                    >
+                      <ToggleButton value="pulse">{t("remap.stickModePulse")}</ToggleButton>
+                      <ToggleButton value="hold">{t("remap.stickModeHold")}</ToggleButton>
+                    </ToggleButtonGroup>
+                    <p className="stick-setting-hint">
+                      {t(selectedStickSlot.hold ? "remap.stickModeHoldHint" : "remap.stickModePulseHint")}
+                    </p>
+                  </div>
+                </>
+              ) : null}
+
               <Button
                 type="button"
                 variant="outlined"
                 fullWidth
-                disabled={!canEdit || selectedTarget === defaultTarget}
-                onClick={() => bridge.setButtonRemap(selectedSource, defaultTarget)}
+                disabled={!canEdit || !isSelectedModified}
+                onClick={restoreSelected}
               >
                 <RotateCcw size={16} />
                 {t("remap.restoreButton")}
@@ -478,14 +738,17 @@ export function RemapPage({ bridge }: RemapPageProps) {
                 <p className="empty-copy">{t("remap.noChanges")}</p>
               ) : (
                 <div className="mapping-list">
-                  {changedMappings.map(({ source, target }) => (
+                  {changedMappings.map(({ source, target, detail }) => (
                     <ButtonBase
                       key={source}
                       className="mapping-list-item"
                       aria-current={selectedSource === source ? "true" : undefined}
                       onClick={() => selectSource(source)}
                     >
-                      <span className="mapping-list-source">{buttonLabel(source)}</span>
+                      <span className="mapping-list-source">
+                        {buttonLabel(source)}
+                        {detail ? <small className="mapping-list-detail">{detail}</small> : null}
+                      </span>
                       <ArrowRight size={14} aria-hidden="true" />
                       <strong className="mapping-list-target">{buttonLabel(target)}</strong>
                     </ButtonBase>

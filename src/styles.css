@@ -993,7 +993,8 @@ h1 { font-size: 1.375rem; font-weight: 500; }
   padding: 20px 24px;
 }
 
-.touchpad-remap {
+.touchpad-remap,
+.stick-remap {
   padding: 16px;
   background: var(--card);
   border-radius: 16px;
@@ -1060,6 +1061,111 @@ h1 { font-size: 1.375rem; font-weight: 500; }
 
 .touchpad-zone-card[aria-pressed="true"] .touchpad-zone-target {
   color: var(--on-container);
+}
+
+.stick-direction-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas:
+    ". up ."
+    "left press right"
+    ". down .";
+  gap: 8px;
+}
+
+.stick-area-up {
+  grid-area: up;
+}
+
+.stick-area-down {
+  grid-area: down;
+}
+
+.stick-area-left {
+  grid-area: left;
+}
+
+.stick-area-right {
+  grid-area: right;
+}
+
+.stick-area-press {
+  grid-area: press;
+}
+
+.MuiButtonBase-root.stick-direction-card {
+  align-items: center;
+  text-align: center;
+  min-height: 58px;
+  padding: 8px 6px;
+}
+
+.stick-direction-card .touchpad-zone-target {
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+
+.stick-threshold-field,
+.stick-mode-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--app-panel-border);
+}
+
+.stick-threshold-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stick-threshold-value {
+  color: var(--primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stick-threshold-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.stick-threshold-controls .MuiSlider-root {
+  flex: 1 1 auto;
+}
+
+.stick-threshold-number {
+  flex: 0 0 92px;
+}
+
+.stick-threshold-number input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.stick-setting-hint {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.mapping-list-detail {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted-foreground);
+  font-size: 0.72rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.mapping-list-item[aria-current="true"] .mapping-list-detail {
+  color: var(--on-container);
+  opacity: 0.82;
 }
 
 .mapping-flow {
