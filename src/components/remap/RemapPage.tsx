@@ -11,6 +11,7 @@ import Slider from "@mui/material/Slider";
 import TextField from "@mui/material/TextField";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
+import { Ds5ButtonOption } from "@/components/Ds5ButtonIcon";
 import { DualSenseArtwork } from "@/components/remap/DualSenseArtwork";
 import type { UseDs5BridgeResult } from "@/hooks/useDs5Bridge";
 import type { ControllerModel } from "@/protocol/ds5BridgeHid";
@@ -595,7 +596,11 @@ export function RemapPage({ bridge, initialSource = 8 }: RemapPageProps) {
                   >
                     {targetButtons.map((target) => (
                       <MenuItem key={target} value={target}>
-                        {targetLabel(target)}{target === defaultTarget ? ` · ${t("remap.default")}` : ""}
+                        <Ds5ButtonOption
+                          buttonId={target}
+                          label={targetLabel(target)}
+                          suffix={target === defaultTarget ? ` · ${t("remap.default")}` : undefined}
+                        />
                       </MenuItem>
                     ))}
                   </Select>

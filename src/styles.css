@@ -348,6 +348,77 @@ h1 { font-size: 1.375rem; font-weight: 500; }
   list-style: disc;
 }
 
+.ds5-button-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.ds5-button-option-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ds5-button-icon {
+  flex: 0 0 auto;
+  display: block;
+}
+.ds5-button-icon .ds5-shell {
+  fill: color-mix(in srgb, currentColor 8%, transparent);
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-opacity: 0.72;
+}
+.ds5-button-icon .ds5-shell-inner {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-opacity: 0.35;
+}
+.ds5-button-icon .ds5-symbol {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ds5-button-icon .ds5-badge-text {
+  fill: currentColor;
+  font-weight: 700;
+  font-family: inherit;
+  letter-spacing: -0.04em;
+}
+.ds5-button-icon .ds5-ps-fill {
+  fill: currentColor;
+}
+.ds5-button-icon .ds5-dot {
+  fill: currentColor;
+  opacity: 0.55;
+}
+.ds5-button-icon .ds5-dpad-arm {
+  fill: color-mix(in srgb, currentColor 10%, transparent);
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  stroke-opacity: 0.42;
+}
+.ds5-button-icon .ds5-dpad-arm.active {
+  fill: var(--primary);
+  stroke: var(--primary);
+  stroke-opacity: 1;
+}
+.ds5-icon-square .ds5-symbol { stroke: #cf63a8; }
+.ds5-icon-cross .ds5-symbol { stroke: #4c8dff; }
+.ds5-icon-circle .ds5-symbol { stroke: #e05a5a; }
+.ds5-icon-triangle .ds5-symbol { stroke: #31b08b; }
+.ds5-icon-disable { opacity: 0.65; }
+.Mui-disabled .ds5-button-icon {
+  opacity: 0.55;
+  filter: saturate(0.25);
+}
+
 .config-inline-hint {
   display: flex;
   flex-wrap: wrap;

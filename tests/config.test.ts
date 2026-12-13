@@ -4,9 +4,13 @@ import {
   CONFIG_BODY_VERSION,
   DEFAULT_CONFIG,
   SINGLE_PACKET_BUFFER_THRESHOLD,
+  TOUCHPAD_MOUSE_TOGGLE_BUTTON_DEFAULT,
+  TOUCHPAD_MOUSE_TOGGLE_BUTTON_DISALLOWED,
+  TOUCHPAD_MOUSE_TOGGLE_BUTTON_OPTIONS,
   configsEqual,
   decodeConfigBody,
   encodeConfigBody,
+  isTouchpadMouseToggleButtonValid,
   normalizeConfig,
   shouldSuggestSinglePacket,
   validateConfig,
@@ -23,12 +27,12 @@ const customized: ConfigBody = {
 };
 
 describe("config body wire layout", () => {
-  test("keeps version 5 and extends the body to 39 bytes", () => {
+  test("keeps version 5 and extends the body to 41 bytes", () => {
     const bytes = encodeConfigBody(customized);
 
     expect(CONFIG_BODY_VERSION).toBe(5);
-    expect(CONFIG_BODY_SIZE).toBe(39);
-    expect(bytes.length).toBe(39);
+    expect(CONFIG_BODY_SIZE).toBe(41);
+    expect(bytes.length).toBe(41);
     expect(bytes[0]).toBe(5);
     expect(bytes[22]).toBe(1); // packet_mode
     expect(bytes[23]).toBe(1); // disconnect_on_dock
@@ -63,8 +67,8 @@ describe("config body wire layout", () => {
   test("tracks the player light switch independently and requires its presence marker", () => {
     const enabled = { ...customized, playerLightBattery: true };
     const bytes = encodeConfigBody(enabled);
-    expect([...encodeConfigBody(customized).slice(37)]).toEqual([0, 1]);
-    expect([...bytes.slice(37)]).toEqual([1, 1]);
+    expect([...encodeConfigBody(customized).slice(37, 39)]).toEqual([0, 1]);
+    expect([...bytes.slice(37, 39)]).toEqual([1, 1]);
     expect(configsEqual(customized, enabled)).toBe(false);
     expect(normalizeConfig(enabled)).toEqual(enabled);
     expect(decodeConfigBody(new Uint8Array([0xf7, ...bytes]))).toEqual(enabled);
@@ -72,6 +76,43 @@ describe("config body wire layout", () => {
     expect(decodeConfigBody(bytes.slice(0, 38))).toEqual(customized);
     bytes[38] = 0;
     expect(decodeConfigBody(bytes)).toEqual(customized);
+  });
+
+  test("encodes and validates touchpad mouse toggle button with PS default and presence marker", () => {
+    expect(DEFAULT_CONFIG.touchpadMouseToggleButton).toBe(TOUCHPAD_MOUSE_TOGGLE_BUTTON_DEFAULT);
+    expect(TOUCHPAD_MOUSE_TOGGLE_BUTTON_DEFAULT).toBe(20);
+    expect([...encodeConfigBody(customized).slice(39, 41)]).toEqual([20, 1]);
+
+    for (const button of [0, 12, 20, 22, 26, 27]) {
+      const updated = { ...customized, touchpadMouseToggleButton: button };
+      const bytes = encodeConfigBody(updated);
+      expect([...bytes.slice(39, 41)]).toEqual([button, 1]);
+      expect(decodeConfigBody(bytes)).toEqual(updated);
+      expect(decodeConfigBody(new Uint8Array([0xf7, ...bytes]))).toEqual(updated);
+    }
+
+    // Legacy 39-byte / 40-byte / missing-presence reports default back to PS (20).
+    const muteBytes = encodeConfigBody({ ...customized, touchpadMouseToggleButton: 22 });
+    expect(decodeConfigBody(muteBytes.slice(0, 39))).toEqual(customized);
+    expect(decodeConfigBody(muteBytes.slice(0, 40))).toEqual(customized);
+    const missingMarker = new Uint8Array(muteBytes);
+    missingMarker[40] = 0;
+    expect(decodeConfigBody(missingMarker)).toEqual(customized);
+
+    // Touchpad click (21) and out-of-range values are rejected and normalized back to default.
+    for (const invalid of [-1, TOUCHPAD_MOUSE_TOGGLE_BUTTON_DISALLOWED, 28, 255, 1.5]) {
+      expect(isTouchpadMouseToggleButtonValid(invalid)).toBe(false);
+      expect(
+        validateConfig({ ...DEFAULT_CONFIG, touchpadMouseToggleButton: invalid }).map((issue) => issue.field),
+      ).toEqual(["touchpadMouseToggleButton"]);
+      expect(
+        normalizeConfig({ ...DEFAULT_CONFIG, touchpadMouseToggleButton: invalid }).touchpadMouseToggleButton,
+      ).toBe(TOUCHPAD_MOUSE_TOGGLE_BUTTON_DEFAULT);
+    }
+
+    expect(configsEqual(customized, { ...customized, touchpadMouseToggleButton: 22 })).toBe(false);
+    expect(new Set(TOUCHPAD_MOUSE_TOGGLE_BUTTON_OPTIONS).size).toBe(TOUCHPAD_MOUSE_TOGGLE_BUTTON_OPTIONS.length);
+    expect(TOUCHPAD_MOUSE_TOGGLE_BUTTON_OPTIONS).not.toContain(TOUCHPAD_MOUSE_TOGGLE_BUTTON_DISALLOWED);
   });
 
   test("validates RGB and includes all light bar settings in dirty checks", () => {

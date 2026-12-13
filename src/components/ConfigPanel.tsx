@@ -7,6 +7,10 @@ import Button from "@mui/material/Button";
 import type { ConfigGroup } from "../navigation";
 import type { UseDs5BridgeResult } from "../hooks/useDs5Bridge";
 import {
+  BUTTON_DISABLE_ID,
+  BUTTON_TRANSLATION_KEYS,
+} from "../protocol/buttons";
+import {
   type ConfigBody,
   AUDIO_DEVICE_SELECT_OPTIONS,
   PICO2_W_STATUS_GPIO_PINS,
@@ -16,7 +20,10 @@ import {
   TOUCHPAD_MOUSE_ACCEL_MAX,
   TOUCHPAD_MOUSE_SPEED_MAX,
   TOUCHPAD_MOUSE_SPEED_MIN,
+  TOUCHPAD_MOUSE_TOGGLE_BUTTON_DEFAULT,
+  TOUCHPAD_MOUSE_TOGGLE_BUTTON_OPTIONS,
 } from "../protocol/config";
+import { Ds5ButtonOption } from "./Ds5ButtonIcon";
 import { ControllerModeControl } from "./config/ControllerModeControl";
 import { NumberControl } from "./config/NumberControl";
 import { LightbarColorControl } from "./config/LightbarColorControl";
@@ -140,18 +147,41 @@ export function ConfigPanel({ bridge, group }: ConfigPanelProps) {
 
   if (group === "touchpad") {
     const mouseDisabled = !isConnected || draft.touchpadMouse === 0;
+    const toggleButton = draft.touchpadMouseToggleButton;
+    const toggleDisabled = toggleButton === BUTTON_DISABLE_ID;
+    const toggleButtonName = t(`buttons.${BUTTON_TRANSLATION_KEYS[toggleButton] ?? "home"}`);
+    const toggleOptions = TOUCHPAD_MOUSE_TOGGLE_BUTTON_OPTIONS.map((buttonId) => {
+      const label =
+        buttonId === BUTTON_DISABLE_ID
+          ? t("config.touchpadMouseToggleButtonDisable")
+          : t(`buttons.${BUTTON_TRANSLATION_KEYS[buttonId]}`);
+      return [
+        buttonId,
+        <Ds5ButtonOption
+          key={buttonId}
+          buttonId={buttonId}
+          label={label}
+          suffix={buttonId === TOUCHPAD_MOUSE_TOGGLE_BUTTON_DEFAULT ? ` · ${t("remap.default")}` : undefined}
+        />,
+      ] as const;
+    });
     return (
       <div className="config-sections">
         <Section
           icon={MousePointer2}
           title={t("config.sections.touchpadMouse")}
-          description={t("config.sections.touchpadMouseDescription")}
+          description={
+            toggleDisabled
+              ? t("config.sections.touchpadMouseDescriptionNoToggle")
+              : t("config.sections.touchpadMouseDescription", { button: toggleButtonName })
+          }
         >
           <SelectControl {...control("touchpadMouse")} options={[
             [0, t("config.touchpadMouseOptions.off")],
             [1, t("config.touchpadMouseOptions.shared")],
             [2, t("config.touchpadMouseOptions.exclusive")],
           ]} />
+          <SelectControl {...control("touchpadMouseToggleButton", mouseDisabled)} options={toggleOptions} />
           <NumberControl {...control("touchpadMouseSpeed", mouseDisabled)}
             min={TOUCHPAD_MOUSE_SPEED_MIN} max={TOUCHPAD_MOUSE_SPEED_MAX} />
           <NumberControl {...control("touchpadMouseAccel", mouseDisabled)} min={0} max={TOUCHPAD_MOUSE_ACCEL_MAX} />
@@ -162,7 +192,15 @@ export function ConfigPanel({ bridge, group }: ConfigPanelProps) {
           <ToggleControl {...control("touchpadMouseScrollInvert", mouseDisabled)} />
           <ToggleControl {...control("touchpadMouseTap", mouseDisabled)} />
           <ul className="touchpad-gestures">
-            {TOUCHPAD_GESTURES.map((gesture) => <li key={gesture}>{t(`config.touchpadMouseGestures.${gesture}`)}</li>)}
+            {TOUCHPAD_GESTURES.map((gesture) => (
+              <li key={gesture}>
+                {gesture === "toggle"
+                  ? toggleDisabled
+                    ? t("config.touchpadMouseGestures.toggleDisabled")
+                    : t("config.touchpadMouseGestures.toggle", { button: toggleButtonName })
+                  : t(`config.touchpadMouseGestures.${gesture}`)}
+              </li>
+            ))}
           </ul>
         </Section>
       </div>

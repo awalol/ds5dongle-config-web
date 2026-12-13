@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Select from "@mui/material/Select";
 import MenuItem from "@mui/material/MenuItem";
 import { useTranslation } from "react-i18next";
@@ -7,7 +8,7 @@ import { ConfigHelpButton } from "./ConfigHelpButton";
 interface SelectControlProps<Value extends number> {
   label: string;
   value: Value;
-  options: readonly (readonly [NoInfer<Value>, string])[];
+  options: readonly (readonly [NoInfer<Value>, ReactNode])[];
   disabled: boolean;
   helpContent: string;
   issue?: ConfigValidationIssue;

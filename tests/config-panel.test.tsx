@@ -11,7 +11,12 @@ import { DEFAULT_CONFIG, type ConfigBody } from "../src/protocol/config";
 
 async function renderConfigPanel(language: string, group: ConfigGroup, overrides: Partial<ConfigBody> = {}) {
   const i18n = createInstance();
-  await i18n.init({ resources, lng: language, fallbackLng: "en" });
+  await i18n.init({
+    resources,
+    lng: language,
+    fallbackLng: "en",
+    interpolation: { escapeValue: false },
+  });
   const bridge = {
     draft: { ...DEFAULT_CONFIG, ...overrides },
     issues: [],
@@ -107,3 +112,33 @@ test("shows the five battery ranges with the firmware's symmetric player lights"
     ["81–100%", "●●●●●"],
   ]);
 });
+
+for (const language of ["en", "zh", "fr", "ru"]) {
+  test(`${language}: renders touchpad mouse toggle button selector with DS5 icon and dynamic gesture text`, async () => {
+    const defaultView = await renderConfigPanel(language, "touchpad", {
+      touchpadMouse: 1,
+      touchpadMouseToggleButton: 20,
+    });
+    expect(defaultView.html).toContain(defaultView.t("config.touchpadMouseToggleButton"));
+    expect(defaultView.html).toContain('data-ds5-icon="20"');
+    expect(defaultView.html).toContain(
+      defaultView.t("config.touchpadMouseGestures.toggle", { button: defaultView.t("buttons.home") }),
+    );
+
+    const muteView = await renderConfigPanel(language, "touchpad", {
+      touchpadMouse: 1,
+      touchpadMouseToggleButton: 22,
+    });
+    expect(muteView.html).toContain('data-ds5-icon="22"');
+    expect(muteView.html).toContain(
+      muteView.t("config.touchpadMouseGestures.toggle", { button: muteView.t("buttons.mute") }),
+    );
+
+    const disabledView = await renderConfigPanel(language, "touchpad", {
+      touchpadMouse: 1,
+      touchpadMouseToggleButton: 27,
+    });
+    expect(disabledView.html).toContain('data-ds5-icon="27"');
+    expect(disabledView.html).toContain(disabledView.t("config.touchpadMouseGestures.toggleDisabled"));
+  });
+}

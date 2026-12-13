@@ -1,5 +1,7 @@
+import { BUTTON_DISABLE_ID } from "./buttons";
+
 export const CONFIG_BODY_VERSION = 5;
-export const CONFIG_BODY_SIZE = 39;
+export const CONFIG_BODY_SIZE = 41;
 const MIN_CONFIG_BODY_SIZE = 24;
 export const FEATURE_REPORT_PAYLOAD_SIZE = 63;
 
@@ -17,6 +19,37 @@ export const TOUCHPAD_MOUSE_SPEED_MAX = 20;
 export const TOUCHPAD_MOUSE_SPEED_DEFAULT = 10;
 export const TOUCHPAD_MOUSE_ACCEL_MAX = 10;
 export const TOUCHPAD_MOUSE_ACCEL_DEFAULT = 3;
+export const TOUCHPAD_MOUSE_TOGGLE_BUTTON_DEFAULT = 20; // PS / Home
+export const TOUCHPAD_MOUSE_TOGGLE_BUTTON_DISALLOWED = 21; // Touch pad
+export const TOUCHPAD_MOUSE_TOGGLE_BUTTON_OPTIONS = [
+  20, // PS / Home (default)
+  22, // Mute
+  16, // Create
+  17, // Options
+  12, // L1
+  13, // R1
+  14, // L2
+  15, // R2
+  18, // L3
+  19, // R3
+  8, // Square
+  9, // Cross
+  10, // Circle
+  11, // Triangle
+  0, // D-pad Up
+  4, // D-pad Down
+  6, // D-pad Left
+  2, // D-pad Right
+  1, // D-pad Up-right
+  3, // D-pad Down-right
+  5, // D-pad Down-left
+  7, // D-pad Up-left
+  23, // Left Fn
+  24, // Right Fn
+  25, // Left paddle
+  26, // Right paddle
+  BUTTON_DISABLE_ID, // Disable shortcut
+] as const;
 
 export const STATUS_GPIO_DISABLED = 0xff;
 
@@ -67,6 +100,7 @@ export interface ConfigBody {
   touchpadMouseScrollInvert: boolean;
   touchpadMouseTap: boolean;
   touchpadMouseAccel: number;
+  touchpadMouseToggleButton: number;
   lightbarColor: LightbarColor;
   resetLightOnExit: boolean;
   lockLight: boolean;
@@ -105,6 +139,7 @@ export const DEFAULT_CONFIG: ConfigBody = {
   touchpadMouseScrollInvert: false,
   touchpadMouseTap: true,
   touchpadMouseAccel: TOUCHPAD_MOUSE_ACCEL_DEFAULT,
+  touchpadMouseToggleButton: TOUCHPAD_MOUSE_TOGGLE_BUTTON_DEFAULT,
   lightbarColor: { r: 255, g: 215, b: 0 },
   resetLightOnExit: false,
   lockLight: false,
@@ -216,6 +251,8 @@ export function encodeConfigBody(config: ConfigBody): Uint8Array<ArrayBuffer> {
   view.setUint8(36, 1); // Distinguish explicit black from zero-padded legacy reports.
   view.setUint8(37, config.playerLightBattery ? 1 : 0);
   view.setUint8(38, 1);
+  view.setUint8(39, config.touchpadMouseToggleButton);
+  view.setUint8(40, 1);
   return bytes;
 }
 
@@ -306,6 +343,10 @@ export function validateConfig(config: ConfigBody): ConfigValidationIssue[] {
     issues.push({ field: "touchpadMouseAccel" });
   }
 
+  if (!isTouchpadMouseToggleButtonValid(config.touchpadMouseToggleButton)) {
+    issues.push({ field: "touchpadMouseToggleButton" });
+  }
+
   const { r, g, b } = config.lightbarColor;
   if (![r, g, b].every((channel) => Number.isInteger(channel) && channel >= 0 && channel <= 255)) {
     issues.push({ field: "lightbarColor" });
@@ -353,6 +394,9 @@ export function normalizeConfig(config: ConfigBody): ConfigBody {
     touchpadMouseScrollInvert: Boolean(config.touchpadMouseScrollInvert),
     touchpadMouseTap: Boolean(config.touchpadMouseTap),
     touchpadMouseAccel: clampInteger(config.touchpadMouseAccel, 0, TOUCHPAD_MOUSE_ACCEL_MAX),
+    touchpadMouseToggleButton: isTouchpadMouseToggleButtonValid(config.touchpadMouseToggleButton)
+      ? config.touchpadMouseToggleButton
+      : TOUCHPAD_MOUSE_TOGGLE_BUTTON_DEFAULT,
     lightbarColor: {
       r: clampInteger(config.lightbarColor.r, 0, 255),
       g: clampInteger(config.lightbarColor.g, 0, 255),
@@ -367,6 +411,15 @@ export function normalizeConfig(config: ConfigBody): ConfigBody {
 function isTouchpadMouseSpeed(value: number): boolean {
   return (
     Number.isInteger(value) && value >= TOUCHPAD_MOUSE_SPEED_MIN && value <= TOUCHPAD_MOUSE_SPEED_MAX
+  );
+}
+
+export function isTouchpadMouseToggleButtonValid(value: number): boolean {
+  return (
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= BUTTON_DISABLE_ID &&
+    value !== TOUCHPAD_MOUSE_TOGGLE_BUTTON_DISALLOWED
   );
 }
 
@@ -413,6 +466,7 @@ export function configsEqual(left: ConfigBody | null, right: ConfigBody | null):
     left.touchpadMouseScrollInvert === right.touchpadMouseScrollInvert &&
     left.touchpadMouseTap === right.touchpadMouseTap &&
     left.touchpadMouseAccel === right.touchpadMouseAccel &&
+    left.touchpadMouseToggleButton === right.touchpadMouseToggleButton &&
     left.lightbarColor.r === right.lightbarColor.r &&
     left.lightbarColor.g === right.lightbarColor.g &&
     left.lightbarColor.b === right.lightbarColor.b &&
@@ -452,6 +506,10 @@ function decodeAt(bytes: Uint8Array, offset: number): DecodedConfigCandidate | n
 
   const view = new DataView(bytes.buffer, bytes.byteOffset + offset, available);
   const hasLightbar = available >= 37 && view.getUint8(36) === 1;
+  const hasTouchpadMouseToggle =
+    available >= 41 &&
+    view.getUint8(40) === 1 &&
+    isTouchpadMouseToggleButtonValid(view.getUint8(39));
   return {
     version: view.getUint8(0),
     config: {
@@ -488,6 +546,9 @@ function decodeAt(bytes: Uint8Array, offset: number): DecodedConfigCandidate | n
         available >= 31 && view.getUint8(30) <= TOUCHPAD_MOUSE_ACCEL_MAX
           ? view.getUint8(30)
           : TOUCHPAD_MOUSE_ACCEL_DEFAULT,
+      touchpadMouseToggleButton: hasTouchpadMouseToggle
+        ? view.getUint8(39)
+        : TOUCHPAD_MOUSE_TOGGLE_BUTTON_DEFAULT,
       lightbarColor: hasLightbar
         ? { r: view.getUint8(31), g: view.getUint8(32), b: view.getUint8(33) }
         : { ...DEFAULT_CONFIG.lightbarColor },
