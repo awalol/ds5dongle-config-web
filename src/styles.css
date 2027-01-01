@@ -307,6 +307,12 @@ h1 { font-size: 1.375rem; font-weight: 500; }
 .range-inputs input { font-variant-numeric: tabular-nums; padding-inline: 10px; text-align: center; }
 .control-row .MuiInputBase-input.Mui-disabled { -webkit-text-fill-color: var(--muted-foreground); }
 .toggle-row { grid-template-columns: minmax(0, 1fr) auto; }
+.control-description {
+  grid-column: 1 / -1;
+  color: var(--muted-foreground);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
 .select-row { grid-template-columns: minmax(0, 1fr) minmax(0, 48%); }
 .control-row .MuiToggleButton-root { padding-inline: 6px; overflow-wrap: anywhere; }
 .control-row .MuiToggleButton-root.Mui-selected { background: var(--app-interactive-soft); color: var(--on-container); }

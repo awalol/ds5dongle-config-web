@@ -18,6 +18,21 @@ bun test
 bun run build
 ```
 
+## Dock Events
+
+On compatible firmware, **USB & System → Power & dock → Dock Events** enables
+an optional USB HID notification for applications. Select **Save to Flash**
+to persist it, then **Reconnect USB**. The configurator can be closed afterward.
+
+OnDock requires 1 s of contact. OnUndock requires 200 ms off the dock with the
+controller still connected. Sleep and disconnect remain separate preferences.
+On firmware advertising bit 1 of status payload byte 4, the same switch also
+enables OnReconnect when a paired controller reconnects over Bluetooth.
+The **Reconnect USB** command alone does not trigger this event.
+The switch remains visible while disconnected. If the v5 configuration read
+lacks the marker at body offset 42, the switch stays disabled with a firmware
+update hint. Offset 41 holds the setting, which defaults to off.
+
 ## Keyboard hold mappings
 
 The shortcut editor supports **Hold to press** and **Hold chord to press**.

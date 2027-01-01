@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Ds5BridgeHidClient } from "../src/protocol/ds5BridgeHid";
 import {
   CONFIG_BODY_SIZE,
   CONFIG_BODY_VERSION,
@@ -9,6 +10,7 @@ import {
   TOUCHPAD_MOUSE_TOGGLE_BUTTON_OPTIONS,
   configsEqual,
   decodeConfigBody,
+  decodeConfigReport,
   encodeConfigBody,
   isTouchpadMouseToggleButtonValid,
   normalizeConfig,
@@ -27,16 +29,70 @@ const customized: ConfigBody = {
 };
 
 describe("config body wire layout", () => {
-  test("keeps version 5 and extends the body to 41 bytes", () => {
+  test("WebHID discovers the feature and changes only the requested setting", async () => {
+    const report = new Uint8Array(64);
+    report[0] = 0xf7;
+    report.set(encodeConfigBody(customized).slice(0, 41), 1);
+    const commands: number[] = [];
+    const client = new Ds5BridgeHidClient({
+      opened: true,
+      async receiveFeatureReport(id: number) {
+        expect(id).toBe(0xf7);
+        return new DataView(report.buffer);
+      },
+      async sendFeatureReport(id: number, data: Uint8Array) {
+        expect(id).toBe(0xf6);
+        expect(data.length).toBe(63);
+        commands.push(data[0]);
+        if (data[0] === 1) {
+          expect(data.slice(1, 42)).toEqual(report.slice(1, 42));
+          expect(data[43]).toBe(1);
+          report.set(data.slice(1), 1);
+        }
+      },
+    } as unknown as HIDDevice);
+    expect(await client.readConfig()).toEqual(customized);
+    expect(client.supportsDockEvents).toBe(false);
+    report[43] = 1;
+    expect(await client.readConfig()).toEqual(customized);
+    expect(client.supportsDockEvents).toBe(true);
+    for (const dockEvents of [true, false]) {
+      const config = { ...customized, dockEvents };
+      expect(await client.applyConfig(config)).toEqual(config);
+    }
+    expect(commands).toEqual([1, 1]); // No implicit flash write or reconnect.
+  });
+
+  test("keeps version 5 and extends the body to 43 bytes", () => {
     const bytes = encodeConfigBody(customized);
 
     expect(CONFIG_BODY_VERSION).toBe(5);
-    expect(CONFIG_BODY_SIZE).toBe(41);
-    expect(bytes.length).toBe(41);
+    expect(CONFIG_BODY_SIZE).toBe(43);
+    expect(bytes.length).toBe(43);
     expect(bytes[0]).toBe(5);
     expect(bytes[22]).toBe(1); // packet_mode
     expect(bytes[23]).toBe(1); // disconnect_on_dock
     expect(bytes[24]).toBe(1); // sleep_on_dock
+    expect([...bytes.slice(41)]).toEqual([0, 1]);
+  });
+
+  test("dock events are opt-in and require a marker even on padded v5 reports", () => {
+    const enabled = { ...DEFAULT_CONFIG, dockEvents: true };
+    expect(configsEqual(enabled, DEFAULT_CONFIG)).toBe(false);
+    expect(normalizeConfig(enabled)).toEqual(enabled);
+    const bytes = encodeConfigBody(enabled);
+    expect([...bytes.slice(41)]).toEqual([1, 1]);
+    for (const prefix of [[], [0xf7]]) {
+      const report = new Uint8Array([...prefix, ...bytes]);
+      expect(decodeConfigReport(report)).toMatchObject({ supportsDockEvents: true, config: enabled });
+      const old = report.slice(0, prefix.length + 41);
+      const padded = new Uint8Array(64);
+      padded.set(old);
+      padded[prefix.length + 41] = 1;
+      for (const legacy of [old, padded, report.slice(0, -1)]) {
+        expect(decodeConfigReport(legacy)).toMatchObject({ supportsDockEvents: false, config: DEFAULT_CONFIG });
+      }
+    }
   });
 
   test("preserves the original yellow for short and zero-padded legacy reports", () => {
@@ -235,4 +291,26 @@ describe("single packet suggestion", () => {
     expect(suggest(31, 1)).toBe(false);
     expect(suggest(48, 0)).toBe(false);
   });
+});
+
+async function readStatus(bytes: number[]) {
+  const client = new Ds5BridgeHidClient({
+    opened: true,
+    async receiveFeatureReport(id: number) {
+      expect(id).toBe(0xf9);
+      return new DataView(Uint8Array.from(bytes).buffer);
+    },
+  } as unknown as HIDDevice);
+  return client.readSignalStrength();
+}
+
+test("OnReconnect uses bit 1 in status byte 4, with or without the report ID", async () => {
+  for (const prefix of [[], [0xf9]]) {
+    for (const caps of [0, 1, 2, 3]) {
+      const report = await readStatus([...prefix, -52, 0x80, 0, 0, caps]);
+      expect(report.supportsOnReconnect).toBe(Boolean(caps & 2));
+    }
+    expect((await readStatus([...prefix, -52, 0x82])).supportsOnReconnect).toBe(false);
+    expect((await readStatus([...prefix, -52, 0, 0, 0, 2])).supportsOnReconnect).toBe(false);
+  }
 });

@@ -208,6 +208,14 @@ export function ConfigPanel({ bridge, group }: ConfigPanelProps) {
   }
 
   if (group === "system") {
+    const supportsDockEvents = bridge.client?.supportsDockEvents;
+    const dockDescription = !isConnected
+      ? t("config.dockEventsConnect")
+      : bridge.config && !supportsDockEvents
+        ? t("config.dockEventsUpgrade")
+        : supportsDockEvents && bridge.supportsOnReconnect
+          ? t("config.dockEventsWithReconnect")
+          : t("config.dockEventsTiming");
     return (
       <div className="config-sections config-sections-three">
         <Section icon={Usb} title={t("config.sections.compatibility")}>
@@ -221,6 +229,10 @@ export function ConfigPanel({ bridge, group }: ConfigPanelProps) {
             label={`${t("config.inactiveTime")} (${t("config.inactiveTimeUnit")})`} />
           <ToggleControl {...control("disconnectOnDock")} />
           <ToggleControl {...control("sleepOnDock")} />
+          <ToggleControl
+            {...control("dockEvents", !isConnected || !supportsDockEvents)}
+            description={dockDescription}
+          />
           <ToggleControl {...control("enableWake")} />
         </Section>
         <Section

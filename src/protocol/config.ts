@@ -1,7 +1,7 @@
 import { BUTTON_DISABLE_ID } from "./buttons";
 
 export const CONFIG_BODY_VERSION = 5;
-export const CONFIG_BODY_SIZE = 41;
+export const CONFIG_BODY_SIZE = 43;
 const MIN_CONFIG_BODY_SIZE = 24;
 export const FEATURE_REPORT_PAYLOAD_SIZE = 63;
 
@@ -94,6 +94,7 @@ export interface ConfigBody {
   packetMode: PacketMode;
   disconnectOnDock: boolean;
   sleepOnDock: boolean;
+  dockEvents: boolean;
   touchpadMouse: TouchpadMouseMode;
   touchpadMouseSpeed: number;
   touchpadMouseScrollSpeed: number;
@@ -133,6 +134,7 @@ export const DEFAULT_CONFIG: ConfigBody = {
   packetMode: 0,
   disconnectOnDock: false,
   sleepOnDock: false,
+  dockEvents: false,
   touchpadMouse: 0,
   touchpadMouseSpeed: TOUCHPAD_MOUSE_SPEED_DEFAULT,
   touchpadMouseScrollSpeed: TOUCHPAD_MOUSE_SPEED_DEFAULT,
@@ -174,6 +176,10 @@ export const AUDIO_DEVICE_SELECT_OPTIONS: Array<{
 ];
 
 export function decodeConfigBody(source: ArrayBuffer | DataView | Uint8Array): ConfigBody {
+  return decodeConfigReport(source).config;
+}
+
+export function decodeConfigReport(source: ArrayBuffer | DataView | Uint8Array): DecodedConfigCandidate {
   const bytes = toUint8Array(source);
   const candidates = bytes.byteLength >= MIN_CONFIG_BODY_SIZE + 1 ? [0, 1] : [0];
   const parsed = candidates
@@ -183,7 +189,7 @@ export function decodeConfigBody(source: ArrayBuffer | DataView | Uint8Array): C
   const valid = versionMatched.find(({ config }) => validateConfig(config).length === 0);
 
   if (valid) {
-    return valid.config;
+    return valid;
   }
 
   if (versionMatched[0]) {
@@ -253,6 +259,8 @@ export function encodeConfigBody(config: ConfigBody): Uint8Array<ArrayBuffer> {
   view.setUint8(38, 1);
   view.setUint8(39, config.touchpadMouseToggleButton);
   view.setUint8(40, 1);
+  view.setUint8(41, config.dockEvents ? 1 : 0);
+  view.setUint8(42, 1); // An explicit off is distinct from legacy HID padding.
   return bytes;
 }
 
@@ -380,6 +388,7 @@ export function normalizeConfig(config: ConfigBody): ConfigBody {
     packetMode: clampInteger(config.packetMode, 0, 1) as PacketMode,
     disconnectOnDock: Boolean(config.disconnectOnDock),
     sleepOnDock: Boolean(config.sleepOnDock),
+    dockEvents: Boolean(config.dockEvents),
     touchpadMouse: clampInteger(config.touchpadMouse, 0, 2) as TouchpadMouseMode,
     touchpadMouseSpeed: clampInteger(
       config.touchpadMouseSpeed,
@@ -460,6 +469,7 @@ export function configsEqual(left: ConfigBody | null, right: ConfigBody | null):
     left.packetMode === right.packetMode &&
     left.disconnectOnDock === right.disconnectOnDock &&
     left.sleepOnDock === right.sleepOnDock &&
+    left.dockEvents === right.dockEvents &&
     left.touchpadMouse === right.touchpadMouse &&
     left.touchpadMouseSpeed === right.touchpadMouseSpeed &&
     left.touchpadMouseScrollSpeed === right.touchpadMouseScrollSpeed &&
@@ -495,6 +505,7 @@ export class ConfigDecodeError extends Error {
 
 interface DecodedConfigCandidate {
   version: number;
+  supportsDockEvents: boolean;
   config: ConfigBody;
 }
 
@@ -506,12 +517,14 @@ function decodeAt(bytes: Uint8Array, offset: number): DecodedConfigCandidate | n
 
   const view = new DataView(bytes.buffer, bytes.byteOffset + offset, available);
   const hasLightbar = available >= 37 && view.getUint8(36) === 1;
+  const supportsDockEvents = available >= 43 && view.getUint8(42) === 1;
   const hasTouchpadMouseToggle =
     available >= 41 &&
     view.getUint8(40) === 1 &&
     isTouchpadMouseToggleButtonValid(view.getUint8(39));
   return {
     version: view.getUint8(0),
+    supportsDockEvents,
     config: {
       hapticsGain: view.getFloat32(1, true),
       speakerVolume: view.getUint8(5),
@@ -534,6 +547,7 @@ function decodeAt(bytes: Uint8Array, offset: number): DecodedConfigCandidate | n
       packetMode: view.getUint8(22) as PacketMode,
       disconnectOnDock: view.getUint8(23) === 1,
       sleepOnDock: available >= 25 ? view.getUint8(24) === 1 : false,
+      dockEvents: supportsDockEvents && view.getUint8(41) === 1,
       // Firmware without the touchpad mouse (or a short read) reports zeros
       // here; zero means "default" for every touchpad field.
       touchpadMouse: (available >= 26 && view.getUint8(25) <= 2 ? view.getUint8(25) : 0) as TouchpadMouseMode,

@@ -56,7 +56,7 @@ type Operation =
 type SaveState = "idle" | "dirty" | "applied" | "saved";
 type UsbEffectiveConfig = Pick<
   ConfigBody,
-  "pollingRateMode" | "controllerMode" | "enableUsbSn" | "enableKeyboard" | "enableWake" | "touchpadMouse"
+  "pollingRateMode" | "controllerMode" | "enableUsbSn" | "enableKeyboard" | "enableWake" | "touchpadMouse" | "dockEvents"
 >;
 
 const SIGNAL_STRENGTH_REFRESH_INTERVAL_MS = 5_000;
@@ -72,6 +72,7 @@ export interface UseDs5BridgeResult {
   firmwareVersion: string | null;
   battery: ControllerBatteryState | null;
   signalStrengthRssi: number | null;
+  supportsOnReconnect: boolean;
   audioActivity: AudioActivityState | null;
   authorizedDevices: HIDDevice[];
   config: ConfigBody | null;
@@ -119,6 +120,7 @@ export function useDs5Bridge(): UseDs5BridgeResult {
   const [authorizedDevices, setAuthorizedDevices] = useState<HIDDevice[]>([]);
   const [firmwareVersion, setFirmwareVersion] = useState<string | null>(null);
   const [battery, setBattery] = useState<ControllerBatteryState | null>(null);
+  const [supportsOnReconnect, setSupportsOnReconnect] = useState(false);
   const [signalStrengthRssi, setSignalStrengthRssi] = useState<number | null>(null);
   const [audioActivity, setAudioActivity] = useState<AudioActivityState | null>(null);
   const [config, setConfig] = useState<ConfigBody | null>(null);
@@ -233,11 +235,13 @@ export function useDs5Bridge(): UseDs5BridgeResult {
       const nextSignalStrength = await nextClient.readSignalStrength();
       if (clientRef.current === nextClient) {
         setSignalStrengthRssi(nextSignalStrength.rssi);
+        setSupportsOnReconnect(nextSignalStrength.supportsOnReconnect);
         setAudioActivity(nextSignalStrength.audioActivity);
       }
     } catch {
       if (clientRef.current === nextClient) {
         setSignalStrengthRssi(null);
+        setSupportsOnReconnect(false);
         setAudioActivity(null);
       }
     }
@@ -253,6 +257,7 @@ export function useDs5Bridge(): UseDs5BridgeResult {
         setFirmwareVersion(null);
         setBattery(null);
         setSignalStrengthRssi(null);
+        setSupportsOnReconnect(false);
         setAudioActivity(null);
         setError(null);
       } finally {
@@ -668,6 +673,7 @@ export function useDs5Bridge(): UseDs5BridgeResult {
         setFirmwareVersion(null);
         setBattery(null);
         setSignalStrengthRssi(null);
+        setSupportsOnReconnect(false);
         setAudioActivity(null);
         setConfig(null);
         setDraft(DEFAULT_CONFIG);
@@ -705,6 +711,7 @@ export function useDs5Bridge(): UseDs5BridgeResult {
     firmwareVersion,
     battery,
     signalStrengthRssi,
+    supportsOnReconnect,
     audioActivity,
     authorizedDevices,
     config,
@@ -776,6 +783,7 @@ function pickUsbEffectiveConfig(config: ConfigBody): UsbEffectiveConfig {
     enableUsbSn: config.enableUsbSn,
     enableKeyboard: config.enableKeyboard,
     enableWake: config.enableWake,
+    dockEvents: config.dockEvents,
     touchpadMouse: config.touchpadMouse,
   };
 }
@@ -791,6 +799,7 @@ function usbEffectiveConfigChanged(current: UsbEffectiveConfig | null, next: Con
     current.enableUsbSn !== next.enableUsbSn ||
     current.enableKeyboard !== next.enableKeyboard ||
     current.enableWake !== next.enableWake ||
+    current.dockEvents !== next.dockEvents ||
     // Turning the mouse on or off changes the USB descriptors; switching mode does not.
     (current.touchpadMouse !== 0) !== (next.touchpadMouse !== 0)
   );
