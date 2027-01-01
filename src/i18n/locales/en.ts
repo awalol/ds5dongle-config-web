@@ -164,6 +164,11 @@ export const en = {
     inactiveTimeUnit: "Unit: minutes",
     disconnectOnDock: "Disconnect on dock",
     sleepOnDock: "Suspend host PC on dock",
+    dockEvents: "Dock Events",
+    dockEventsConnect: "Connect your dongle to check support for OnDock and OnUndock.",
+    dockEventsUpgrade: "Update the dongle firmware to enable OnDock and OnUndock.",
+    dockEventsTiming: "OnDock after 1 s on the dock. OnUndock after 200 ms off it.",
+    dockEventsWithReconnect: "OnDock after 1 s. OnUndock after 200 ms if still connected. OnReconnect when the controller reconnects via Bluetooth.",
     disablePicoLed: "Disable Pico LED",
     lightbarColor: "Light bar color",
     restoreLightbar: "Restore default yellow",
@@ -258,6 +263,8 @@ export const en = {
         "Drop the Bluetooth link when the controller is placed on a charger or dock.",
       sleepOnDock:
         "Send a USB System Sleep command to suspend the host PC when the controller is placed on a charger or dock.",
+      dockEvents:
+        "Notify apps over USB after 1 second on the dock or 200 ms off it. Removal requires a live Bluetooth connection. Reconnect USB after changing this setting. Sleep and disconnect settings stay independent.",
       disablePicoLed: "Turns off the always-on PICO LED. It will still blink when the controller battery is low.",
       micSelect: "0: Auto\n1: Built-in\n2: Headphone\n3: Disabled",
       speakerSelect: "0: Auto\n1: Built-in\n2: Headphone\n3: Disabled",
@@ -413,7 +420,7 @@ export const en = {
     reconnect: "Reconnect USB",
     reconnectTitle: "Send command 0x03 through report 0xF6",
     reconnectRequired:
-      "A USB interface setting changed. Click Reconnect USB for polling, controller identity, serial number, keyboard, or wake changes to take effect.",
+      "A USB interface setting changed. Click Reconnect USB to apply the new USB configuration.",
     reset: "Reset to Defaults",
     resetTitle: "Restore default config, apply it, and save it to flash",
     state: "State",

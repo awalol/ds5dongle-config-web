@@ -1,7 +1,7 @@
 import {
   ConfigBody,
   FEATURE_REPORT_PAYLOAD_SIZE,
-  decodeConfigBody,
+  decodeConfigReport,
   encodeConfigBody,
 } from "./config";
 import {
@@ -52,9 +52,12 @@ export interface AudioActivityState {
 export interface SignalStrengthReport {
   rssi: number | null;
   audioActivity: AudioActivityState | null;
+  supportsOnReconnect: boolean;
 }
 
 export class Ds5BridgeHidClient {
+  supportsDockEvents = false;
+
   constructor(public readonly device: HIDDevice) {}
 
   static isSupportedDevice(device: HIDDevice): boolean {
@@ -104,7 +107,9 @@ export class Ds5BridgeHidClient {
   async readConfig(): Promise<ConfigBody> {
     await this.open();
     const report = await this.device.receiveFeatureReport(REPORT_GET_CONFIG);
-    return decodeConfigBody(report);
+    const { config, supportsDockEvents } = decodeConfigReport(report);
+    this.supportsDockEvents = supportsDockEvents;
+    return config;
   }
 
   async readFirmwareVersion(): Promise<string> {
@@ -304,22 +309,21 @@ function decodeSignalStrength(source: ArrayBuffer | DataView | Uint8Array): Sign
   return {
     rssi: null,
     audioActivity: null,
+    supportsOnReconnect: false,
   };
 }
 
 function decodeSignalStrengthAtOffset(bytes: Uint8Array, offset: number): SignalStrengthReport {
   const rssi = toInt8(bytes[offset]);
   const flags = bytes[offset + 1];
+  const validFlags = flags !== undefined && isAudioActivityFlags(flags);
 
   return {
     rssi: rssi >= -128 && rssi <= 0 ? rssi : null,
-    audioActivity:
-      flags === undefined || !isAudioActivityFlags(flags)
-        ? null
-        : {
-            speakerActive: Boolean(flags & 0x02),
-            micActive: Boolean(flags & 0x01),
-          },
+    audioActivity: validFlags
+      ? { speakerActive: Boolean(flags & 0x02), micActive: Boolean(flags & 0x01) }
+      : null,
+    supportsOnReconnect: validFlags && ((bytes[offset + 4] ?? 0) & 0x02) !== 0,
   };
 }
 

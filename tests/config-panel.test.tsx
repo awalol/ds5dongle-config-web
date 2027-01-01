@@ -9,7 +9,10 @@ import { resources } from "../src/i18n/locales";
 import type { UseDs5BridgeResult } from "../src/hooks/useDs5Bridge";
 import { DEFAULT_CONFIG, type ConfigBody } from "../src/protocol/config";
 
-async function renderConfigPanel(language: string, group: ConfigGroup, overrides: Partial<ConfigBody> = {}) {
+async function renderConfigPanel(
+  language: string, group: ConfigGroup, overrides: Partial<ConfigBody> = {}, supportsDockEvents: boolean | null = false,
+  supportsOnReconnect = false,
+) {
   const i18n = createInstance();
   await i18n.init({
     resources,
@@ -18,9 +21,12 @@ async function renderConfigPanel(language: string, group: ConfigGroup, overrides
     interpolation: { escapeValue: false },
   });
   const bridge = {
+    client: supportsDockEvents === null ? null : { supportsDockEvents },
+    supportsOnReconnect,
+    config: supportsDockEvents === null ? null : { ...DEFAULT_CONFIG, ...overrides },
     draft: { ...DEFAULT_CONFIG, ...overrides },
     issues: [],
-    isConnected: true,
+    isConnected: supportsDockEvents !== null,
     setDraftField: () => undefined,
   } as unknown as UseDs5BridgeResult;
 
@@ -78,6 +84,32 @@ test("renders packet and dock toggles only on their respective pages", async () 
   expect(system.html).not.toContain(t("config.packetMode"));
   expect(system.html).toContain(t("config.disconnectOnDock"));
   expect(system.html).toContain(t("config.sleepOnDock"));
+});
+
+test("System shows Dock Events before connection and explains why older firmware cannot enable it", async () => {
+  for (const language of Object.keys(resources)) {
+    const { html, t } = await renderConfigPanel(language, "system", { dockEvents: true }, true);
+    const label = t("config.dockEvents");
+    const dockSwitch = (page: string) =>
+      page.match(/<input\b[^>]*>/g)?.find((input) => input.includes(`aria-label="${label}"`));
+    expect(dockSwitch(html)).toContain('aria-checked="true"');
+    expect(dockSwitch(html)).not.toContain("disabled");
+    expect(html).toContain(t("config.dockEventsTiming"));
+    expect(html).not.toContain("OnReconnect");
+    const current = await renderConfigPanel(language, "system", { dockEvents: true }, true, true);
+    expect(current.html).toContain(t("config.dockEventsWithReconnect"));
+    expect(current.html).toContain("OnReconnect");
+    expect(dockSwitch(current.html)).toContain('aria-checked="true"');
+    expect((await renderConfigPanel(language, "system", {}, false, true)).html).not.toContain("OnReconnect");
+    expect(t("config.help.dockEvents")).toContain("USB");
+    const legacy = await renderConfigPanel(language, "system");
+    expect(dockSwitch(legacy.html)).toContain("disabled");
+    expect(legacy.html).toContain(t("config.dockEventsUpgrade"));
+    const offline = await renderConfigPanel(language, "system", {}, null);
+    expect(dockSwitch(offline.html)).toContain("disabled");
+    expect(offline.html).toContain(t("config.dockEventsConnect"));
+    expect((await renderConfigPanel(language, "controller", {}, true)).html).not.toContain(label);
+  }
 });
 
 test("shows a light bar swatch, RGB fields and player light controls", async () => {

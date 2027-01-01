@@ -165,6 +165,11 @@ export const fr = {
     inactiveTimeUnit: "Unité : minutes",
     disconnectOnDock: "Déconnexion sur dock",
     sleepOnDock: "Mettre le PC en veille sur dock",
+    dockEvents: "Événements du dock",
+    dockEventsConnect: "Connectez votre adaptateur pour vérifier la prise en charge de OnDock et OnUndock.",
+    dockEventsUpgrade: "Mettez à jour le micrologiciel de l’adaptateur pour activer OnDock et OnUndock.",
+    dockEventsTiming: "OnDock après 1 s sur le dock. OnUndock 200 ms après le retrait.",
+    dockEventsWithReconnect: "OnDock après 1 s. OnUndock 200 ms après le retrait si la manette reste connectée. OnReconnect à la reconnexion Bluetooth.",
     disablePicoLed: "Désactiver la LED Pico",
     lightbarColor: "Couleur de la barre lumineuse",
     restoreLightbar: "Rétablir le jaune par défaut",
@@ -260,6 +265,8 @@ export const fr = {
         "Coupe la liaison Bluetooth lorsque la manette est posée sur un chargeur ou un dock.",
       sleepOnDock:
         "Met le PC hôte en veille lorsque la manette est posée sur un chargeur ou un dock.",
+      dockEvents:
+        "Avertit les applications par USB après 1 s sur le dock ou 200 ms hors du dock. Le retrait nécessite une liaison Bluetooth active. Reconnectez le périphérique USB après modification. La mise en veille et la déconnexion restent indépendantes.",
       disablePicoLed: "Éteint la LED PICO toujours allumée. Elle clignotera toujours quand la batterie de la manette est faible.",
       micSelect: "0 : Auto\n1 : Intégré\n2 : Casque\n3 : Désactivé",
       speakerSelect: "0 : Auto\n1 : Intégré\n2 : Casque\n3 : Désactivé",
@@ -416,7 +423,7 @@ export const fr = {
     reconnect: "Reconnecter l'USB",
     reconnectTitle: "Envoyer la commande 0x03 via le rapport 0xF6",
     reconnectRequired:
-      "Un réglage d'interface USB a changé. Reconnectez l'USB pour appliquer le taux, l'identité, le numéro de série, le clavier ou le réveil.",
+      "Un réglage USB a changé. Cliquez sur « Reconnecter l'USB » pour appliquer la nouvelle configuration.",
     reset: "Réinitialiser par défaut",
     resetTitle: "Restaurer la configuration par défaut, l'appliquer et l'enregistrer dans la flash",
     state: "État",
